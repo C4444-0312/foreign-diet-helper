@@ -12,7 +12,20 @@
           "package_name": "tw.edu.cjcu.csie.foreign_diet_helper"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "410866759327-du491obedfe7klndndq35ae86mlvpama.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "tw.edu.cjcu.csie.foreign_diet_helper",
+            "certificate_hash": "4b7348380a12c6df40d537f83f0c27b099e97ee9"
+          }
+        },
+        {
+          "client_id": "410866759327-urmgqd6qt976rqdip93e4rrmog0h4uav.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDVnkQiq3Gfd2e-p2bMHvLY_mAtoU79sPk"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "410866759327-urmgqd6qt976rqdip93e4rrmog0h4uav.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "410866759327-g14snief7n0fhn3euv70i8fhbvfm6pki.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "tw.edu.cjcu.csie.foreignDietHelper"
+              }
+            }
+          ]
         }
       }
     }
