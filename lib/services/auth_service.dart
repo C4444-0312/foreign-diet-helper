@@ -24,10 +24,9 @@ class AuthService {
     try {
       await initializeGoogleSignIn();
 
-      final GoogleSignInAccount? googleUser = await _googleSignIn.authenticate();
-      if (googleUser == null) return null; 
+      final GoogleSignInAccount googleUser = await _googleSignIn.authenticate(); 
 
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
 
       final OAuthCredential credential = GoogleAuthProvider.credential(
         idToken: googleAuth.idToken,
@@ -52,7 +51,7 @@ class AuthService {
   // 核心私有函式：檢查並建立使用者資料
   Future<void> _initializeUserData(User user) async {
     // 定義該用戶在 Firestore 中的文件路徑，Document ID 直接使用使用者的 uid (也就是 Google ID)
-    final DocumentReference userDocRef = _db.collection('users').doc(user.uid);
+    final DocumentReference userDocRef = _db.collection('user').doc(user.uid);
     
     // 嘗試讀取該文件
     final DocumentSnapshot docSnapshot = await userDocRef.get();
