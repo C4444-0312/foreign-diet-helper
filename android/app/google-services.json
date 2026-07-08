@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "410866759327-cigta6h6ujnbd561umhuf1tgt14580jm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "tw.edu.cjcu.csie.foreign_diet_helper",
+            "certificate_hash": "58b5cc82ba066db1cf4a1901fc5ba8bc5a8d1cb0"
+          }
+        },
+        {
           "client_id": "410866759327-du491obedfe7klndndq35ae86mlvpama.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
