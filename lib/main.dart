@@ -11,6 +11,15 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SharedPreferences prefs = await SharedPreferences.getInstance();
   
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform, // 如果你有配置 firebase_options.dart
+    );
+    print("🔥 Firebase 初始化成功！");
+  } catch (e) {
+    print("❌ Firebase 初始化失敗: $e");
+  }
+  
   // 讀取是否為第一次進入（預設為 true）
   bool firstOpen = prefs.getBool('isFirstOpen') ?? true;
   print("============= 檢查目前 firstOpen 的值: $firstOpen =============");
