@@ -2,6 +2,7 @@ import 'dart:io'; // 用於自動辨識手機系統語系
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // 引入 Firestore
+import 'package:flutter/foundation.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -13,30 +14,47 @@ class AuthService {
   Stream<User?> get user => _auth.authStateChanges();
 
   // 初始化 GoogleSignIn
+  static bool _initialized = false;
   Future<void> initializeGoogleSignIn() async {
+    if (_initialized) return;
     await _googleSignIn.initialize(
-      serverClientId: '410866759327-urmgqd6qt976rqdip93e4rrmog0h4uav.apps.googleusercontent.com',
+      clientId:
+          '410866759327-urmgqd6qt976rqdip93e4rrmog0h4uav.apps.googleusercontent.com',
     );
+
+    _initialized = true;
   }
 
   // 觸發 Google 登入
   Future<UserCredential?> signInWithGoogle() async {
     try {
-      await initializeGoogleSignIn();
+      UserCredential userCredential;
 
-      final GoogleSignInAccount googleUser = await _googleSignIn.authenticate(); 
+      if (kIsWeb) {
+        // Web
+        GoogleAuthProvider googleProvider = GoogleAuthProvider();
 
-      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+        userCredential = await FirebaseAuth.instance.signInWithPopup(
+          googleProvider,
+        );
+      } else {
+        // Android / iOS
+        await initializeGoogleSignIn();
 
-      final OAuthCredential credential = GoogleAuthProvider.credential(
-        idToken: googleAuth.idToken,
-      );
+        final GoogleSignInAccount googleUser = await _googleSignIn
+            .authenticate();
 
-      // 1. 登入 Firebase 取得使用者憑證
-      final UserCredential userCredential = await _auth.signInWithCredential(credential);
+        final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+
+        final OAuthCredential credential = GoogleAuthProvider.credential(
+          idToken: googleAuth.idToken,
+        );
+
+        userCredential = await _auth.signInWithCredential(credential);
+      }
+
       final User? user = userCredential.user;
 
-      // 2. 核心：如果登入成功，觸發檢查與建立使用者資料的邏輯
       if (user != null) {
         await _initializeUserData(user);
       }
@@ -52,7 +70,7 @@ class AuthService {
   Future<void> _initializeUserData(User user) async {
     // 定義該用戶在 Firestore 中的文件路徑，Document ID 直接使用使用者的 uid (也就是 Google ID)
     final DocumentReference userDocRef = _db.collection('user').doc(user.uid);
-    
+
     // 嘗試讀取該文件
     final DocumentSnapshot docSnapshot = await userDocRef.get();
 
@@ -63,7 +81,7 @@ class AuthService {
       // 🌟 自動辨識語系與國籍功能
       String detectedLanguage = 'en'; // 預設語言
       String detectedNationality = 'US'; // 預設國籍
-      
+
       try {
         // Platform.localeName 會回傳如 "zh_TW"、"ja_JP"、"vi_VN" 的字串
         String systemLocale = Platform.localeName;
@@ -78,14 +96,14 @@ class AuthService {
 
       // 寫入基本使用者資料（完全符合你的欄位需求）
       await userDocRef.set({
-        'id': user.uid,                         // Google ID / Firebase UID
-        'role': 'user',                              // 預設為一般使用者
-        'name': user.displayName ?? 'New User',       // Google 帳號名稱
-        'email': user.email ?? '',                   // Google 電子郵件
-        'nationality': detectedNationality,          // 自動辨識出的國籍 (例如: TW)
-        'preferred_language': detectedLanguage,      // 自動辨識出的優先語言 (例如: zh)
-        'avatar_url': user.photoURL ?? '',           // Google 帳號頭像網址
-        'created_at': FieldValue.serverTimestamp(),   // 伺服器時間自動產生
+        'id': user.uid, // Google ID / Firebase UID
+        'role': 'user', // 預設為一般使用者
+        'name': user.displayName ?? 'New User', // Google 帳號名稱
+        'email': user.email ?? '', // Google 電子郵件
+        'nationality': detectedNationality, // 自動辨識出的國籍 (例如: TW)
+        'preferred_language': detectedLanguage, // 自動辨識出的優先語言 (例如: zh)
+        'avatar_url': user.photoURL ?? '', // Google 帳號頭像網址
+        'created_at': FieldValue.serverTimestamp(), // 伺服器時間自動產生
       });
 
       print("新用戶主文件建立成功！");
