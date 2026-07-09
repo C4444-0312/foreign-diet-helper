@@ -1,35 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
-import 'views/start_screen.dart'; // 👉 步驟 1：引入我們寫好的 StartScreen
+import 'package:shared_preferences/shared_preferences.dart';
+import 'views/welcome_screen.dart';
+import 'views/start_screen.dart';
+
+int? isFirstTime;
 
 void main() async {
-  // 確保 Flutter 綁定初始化
   WidgetsFlutterBinding.ensureInitialized();
-
-  // 初始化 Firebase
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-
-  runApp(const MyApp());
+  SharedPreferences prefs = await SharedPreferences.getInstance();
+  
+  // 讀取是否為第一次進入（預設為 true）
+  bool firstOpen = prefs.getBool('isFirstOpen') ?? true;
+  print("============= 檢查目前 firstOpen 的值: $firstOpen =============");
+  runApp(MyApp(isFirstOpen: firstOpen));
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final bool isFirstOpen;
+  const MyApp({super.key, required this.isFirstOpen});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '外籍人士飲食輔助 APP',
-      debugShowCheckedModeBanner: false, // 隱藏右上角的 DEBUG 緞帶，讓畫面更乾淨
-      theme: ThemeData(
-        // 將專案全局主色調設為你們 UI 的紫色
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5F33E1)),
-        useMaterial3: true,
-      ),
-      // 👉 步驟 2：將首頁從原本的文字換成 StartScreen()
-      home: const StartScreen(), 
+      debugShowCheckedModeBanner: false,
+      title: 'Smart Dining Assistant',
+      // 💡 第一次打開進 WelcomeScreen，否則直接進 StartScreen
+      home: isFirstOpen ? const WelcomeScreen() : const StartScreen(),
     );
   }
 }
