@@ -1,0 +1,119 @@
+{
+  "English": {
+    "hello": "Hello!",
+    "country": "Country",
+    "language": "Language",
+    "eating_pref": "Eating preferences",
+    "favorite": "Favorite",
+    "hated": "Hated",
+    "fav_ingredients": "Favorite Ingredients list"
+  },
+  "Traditional Chinese": {
+    "hello": "哈囉！",
+    "country": "國家",
+    "language": "語言",
+    "eating_pref": "飲食偏好",
+    "favorite": "最愛",
+    "hated": "忌口",
+    "fav_ingredients": "喜愛食材清單"
+  },
+  "Vietnamese": {
+    "hello": "Xin chào!",
+    "country": "Quốc gia",
+    "language": "Ngôn ngữ",
+    "eating_pref": "Sở thích ăn uống",
+    "favorite": "Yêu thích",
+    "hated": "Ghét",
+    "fav_ingredients": "Danh sách thành phần yêu thích"
+  },
+  "Japanese": {
+    "hello": "こんにちは！",
+    "country": "国",
+    "language": "言語",
+    "eating_pref": "食事の好み",
+    "favorite": "お気に入り",
+    "hated": "苦手",
+    "fav_ingredients": "お気に入り食材リスト"
+  },
+  "Korean": {
+    "hello": "안녕하세요!",
+    "country": "국가",
+    "language": "언어",
+    "eating_pref": "식성 취향",
+    "favorite": "즐겨찾기",
+    "hated": "기피함",
+    "fav_ingredients": "즐겨찾는 식재료 목록"
+  },
+  "Thai": {
+    "hello": "สวัสดี!",
+    "country": "ประเทศ",
+    "language": "ภาษา",
+    "eating_pref": "ความชอบอาหาร",
+    "favorite": "โปรดปราน",
+    "hated": "ไม่ชอบ",
+    "fav_ingredients": "รายการส่วนผสมที่ชอบ"
+  },
+  "Indonesian": {
+    "hello": "Halo!",
+    "country": "Negara",
+    "language": "Bahasa",
+    "eating_pref": "Preferensi makanan",
+    "favorite": "Favorit",
+    "hated": "Dibenci",
+    "fav_ingredients": "Daftar bahan favorit"
+  },
+  "Malay": {
+    "hello": "Helo!",
+    "country": "Negara",
+    "language": "Bahasa",
+    "eating_pref": "Keutamaan makanan",
+    "favorite": "Kegemaran",
+    "hated": "Dibenci",
+    "fav_ingredients": "Senarai bahan kegemaran"
+  },
+  "Filipino": {
+    "hello": "Kamusta!",
+    "country": "Bansa",
+    "language": "Wika",
+    "eating_pref": "Mga kagustuhan sa pagkain",
+    "favorite": "Paborito",
+    "hated": "Ayaw",
+    "fav_ingredients": "Listahan ng paboritong sangkap"
+  },
+  "Spanish": {
+    "hello": "¡Hola!",
+    "country": "País",
+    "language": "Idioma",
+    "eating_pref": "Preferencias alimenticias",
+    "favorite": "Favorito",
+    "hated": "Odiado",
+    "fav_ingredients": "Lista de ingredientes favoritos"
+  },
+  "French": {
+    "hello": "Bonjour !",
+    "country": "Pays",
+    "language": "Langue",
+    "eating_pref": "Préférences alimentaires",
+    "favorite": "Favori",
+    "hated": "Détesté",
+    "fav_ingredients": "Liste des ingrédients favoris"
+  },
+  "German": {
+    "hello": "Hallo!",
+    "country": "Land",
+    "language": "Sprache",
+    "eating_pref": "Essensvorlieben",
+    "favorite": "Favorit",
+    "hated": "Gehasst",
+    "fav_ingredients": "Lieblingszutatenliste"
+  },
+  "Hindi": {
+    "hello": "नमस्ते!",
+    "country": "देश",
+    "language": "भाषा",
+    "eating_pref": "भोजन की प्राथमिकताएं",
+    "favorite": "पसंदीदा",
+    "hated": "नापसंद",
+    "fav_ingredients": "पसंदीदा सामग्री की सूची"
+  }
+}

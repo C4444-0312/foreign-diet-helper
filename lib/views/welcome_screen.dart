@@ -26,7 +26,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 
   void _onNextPressed() {
-    if (_currentPage < 3) {
+    if (_currentPage < 4) { // 💡 修正：共 5 頁 (0, 1, 2, 3, 4)
       _pageController.nextPage(
         duration: const Duration(milliseconds: 400),
         curve: Curves.easeInOut,
@@ -78,7 +78,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               ),
 
               // ==========================================
-              // 📖 2. 主內容滑動區 (前 4 頁引導內容)
+              // 📖 2. 主內容滑動區 (5 頁引導內容完美分流)
               // ==========================================
               PageView(
                 controller: _pageController,
@@ -88,22 +88,21 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   });
                 },
                 children: [
-                  // 第一頁：特別啟用雙色大標題 (isFirst: true)
-                  _buildPageContent(scaleX, scaleY, 'assets/images/start/welcome1.png', isFirst: true),
-                  // 其餘頁面：只傳入圖片，不顯示任何文字標題
-                  _buildPageContent(scaleX, scaleY, 'assets/images/start/welcome2.png', isFirst: false),
-                  _buildPageContent(scaleX, scaleY, 'assets/images/start/welcome3.png', isFirst: false),
-                  _buildPageContent(scaleX, scaleY, 'assets/images/start/welcome4.png', isFirst: false),
+                  _buildPageContent(scaleX, scaleY, 'assets/images/start/welcome1.png', pageIndex: 1),
+                  _buildPageContent(scaleX, scaleY, 'assets/images/start/welcome2.png', pageIndex: 2),
+                  _buildPageContent(scaleX, scaleY, 'assets/images/start/welcome3.png', pageIndex: 3),
+                  _buildPageContent(scaleX, scaleY, 'assets/images/start/welcome4.png', pageIndex: 4),
+                  _buildPageContent(scaleX, scaleY, 'assets/images/start/welcome5.png', pageIndex: 5),
                 ],
               ),
 
               // ==========================================
-              // 📝 3. 完美修復：底部固定副標題文字 (放寬至 351 確保不折行、不漏字)
+              // 📝 3. 底部固定副標題文字 (放寬至 351，Time 完美現身且絕不折行)
               // ==========================================
               Positioned(
-                left: 12 * scaleX, // 放寬邊界維持左右對稱居中
+                left: 12 * scaleX, 
                 top: 593 * scaleY,
-                width: 351 * scaleX, // 💡 關鍵修正：由 251 放大至 351，Time 完美現身不折行
+                width: 351 * scaleX, 
                 height: 25 * scaleY,
                 child: const Text(
                   'Adapt to Taiwan, One Meal at a Time',
@@ -217,23 +216,31 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     );
   }
 
-  // 💡 每頁內容渲染器 (現在除了第一頁，其餘頁面一律回傳空容器不顯示大標題)
-  Widget _buildPageContent(double scaleX, double scaleY, String imagePath, {required bool isFirst}) {
+  // 💡 核心優化：每頁內容動態排版分流器
+  Widget _buildPageContent(double scaleX, double scaleY, String imagePath, {required int pageIndex}) {
+    final bool isFirst = pageIndex == 1;
+
+    // 🔍 依據 CSS 數據進行像素級別分流設定
+    final double imgLeft = isFirst ? 76 : 33;    // 第一頁居中 76[cite: 1]，其他頁靠左 33
+    final double imgTop = isFirst ? 117 : 120;  // 💡 修正：將 2~5 頁從 161 移高至 120，完美避免位置過低
+    final double imgWidth = isFirst ? 218 : 309; // 💡 修正：1 頁為 218[cite: 1]，2~5 頁放大至真實的 309[cite: 2]
+    final double imgHeight = isFirst ? 281 : 392;// 💡 修正：1 頁為 281[cite: 1]，2~5 頁放大至真實的 392[cite: 2]
+
     return Stack(
       children: [
-        // 主圖位置 (logo 1)
+        // 圖片視覺區
         Positioned(
-          left: 76 * scaleX,
-          top: 117 * scaleY,
-          width: 218 * scaleX,
-          height: 281 * scaleY,
+          left: imgLeft * scaleX,
+          top: imgTop * scaleY,
+          width: imgWidth * scaleX,
+          height: imgHeight * scaleY,
           child: Image.asset(
             imagePath,
-            fit: BoxFit.contain,
+            fit: BoxFit.contain, // 讓精緻的卡片大圖飽滿延伸不失真
           ),
         ),
 
-        // 💡 核心修正：如果是第一頁才渲染黑紫雙色文字大標題，其餘頁面給一個空 SizedBox 保留乾淨視覺
+        // 💡 只有第一頁才會渲染文字大標題，其餘頁面維持純淨不顯示
         if (isFirst)
           Positioned(
             left: 13 * scaleX,

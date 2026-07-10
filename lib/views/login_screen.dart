@@ -1,5 +1,6 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
-import '../services/auth_service.dart'; 
+import '../services/auth_service.dart'; // 💡 完美保留你原始的功能引進
 import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -10,10 +11,10 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final AuthService _authService = AuthService();
-  bool _isLoading = false; 
+  final AuthService _authService = AuthService(); // 💡 功能不變
+  bool _isLoading = false; // 💡 功能不變
 
-  Future<void> _handleGoogleSignIn() async {
+  Future<void> _handleGoogleSignIn() async { // 💡 登入核心功能與跳轉邏輯完美保留
     setState(() => _isLoading = true);
     
     try {
@@ -40,7 +41,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFFFF), // 保持純白高質感畫布
+      backgroundColor: const Color(0xFFFFFFFF), // background: #FFFFFF;
       body: Center(
         child: FittedBox(
           fit: BoxFit.contain,
@@ -49,82 +50,93 @@ class _LoginScreenState extends State<LoginScreen> {
             height: 812,
             child: Stack(
               children: [
-                // ---------------- 背景模糊裝飾圓圈 (Ellipses) ----------------
+                // ---------------- ✨ 完美還原：背景 6 顆幻彩高斯模糊發光球 ----------------
                 
+                // Ellipse 2 (左上綠光暈)
+                _buildBlurEllipse(
+                  left: -16, top: -14, width: 70, height: 70, blurRadius: 75,
+                  colors: const [Color(0xFF46F080), Color(0x2646F08A)],
+                ),
+                // Ellipse 4 (右上黃綠光暈)
+                _buildBlurEllipse(
+                  left: 304, top: 331, width: 118, height: 118, blurRadius: 75,
+                  colors: const [Color(0xFFEDF046), Color(0x26F0E946)],
+                ),
                 // Ellipse 1 (右中偏上紫光暈)
                 _buildBlurEllipse(
-                  left: 280, top: 180, width: 90, height: 90,
-                  color: const Color(0xFF7C46F0).withValues(alpha: 0.25),
+                  left: 333, top: 232, width: 60, height: 60, blurRadius: 75,
+                  colors: const [Color(0xFF7C46F0), Color(0x267C46F0)],
+                ),
+                // Ellipse 12 (中左深紫光暈)
+                _buildBlurEllipse(
+                  left: 72, top: 210, width: 74, height: 74, blurRadius: 75,
+                  colors: const [Color(0xFF5F27FF), Color(0xFFCAB8FF)],
                 ),
                 // Ellipse 3 (左下藍光暈)
                 _buildBlurEllipse(
-                  left: -40, top: 520, width: 120, height: 120,
-                  color: const Color(0xFF46BDF0).withValues(alpha: 0.3),
+                  left: -29, top: 540, width: 96, height: 96, blurRadius: 75,
+                  colors: const [Color(0xFF46BDF0), Color(0x2646B3F0)],
+                ),
+                // Ellipse 11 (右下橘黃光暈)
+                _buildBlurEllipse(
+                  left: 240, top: 767, width: 58, height: 58, blurRadius: 65,
+                  colors: const [Color(0xFFF0B646), Color(0x26F0CB46)],
                 ),
 
-                // ---------------- 標題與歡迎文字 (向下微調優化配重) ----------------
-                const Positioned(
-                  left: 32,
-                  top: 240, // 增加上距，讓純文字在沒有輸入框時顯得更大氣
-                  width: 311,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Welcome Back',
-                        style: TextStyle(
-                          fontSize: 32, // 放大字體，使其成為畫面上半部的核心
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF24252C),
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                      SizedBox(height: 12),
-                      Text(
-                        'Sign in to sync your culinary preferences and explore food safely.',
-                        style: TextStyle(
-                          fontSize: 15,
-                          color: Color(0xFF6E6A7C),
-                          height: 1.5, // 調整行高增加閱讀舒適度
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // ---------------- 核心功能：Google 登入互動區 ----------------
-                
-                // 按鈕下方的紫色發光陰影 (延續 Start UI 奢華感)
+                // ---------------- 🔍 完美還原：右上角微透光裝飾圖示 (vuesax/bulk/more) ----------------
                 Positioned(
-                  left: 45,
-                  top: 485,
-                  width: 285,
-                  height: 10,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF5F33E1).withValues(alpha: 0.35),
-                          blurRadius: 25,
-                          spreadRadius: 6,
-                        )
-                      ]
+                  left: 314,
+                  top: 250,
+                  width: 24,
+                  height: 24,
+                  child: Opacity(
+                    opacity: 0.15, // 模擬半透明高質感骨架
+                    child: Icon(
+                      Icons.more_horiz,
+                      color: const Color(0xFF24252C).withValues(alpha: 0.4),
+                      size: 24,
                     ),
                   ),
                 ),
 
-                // Google 登入按鈕本體
+                // ---------------- 🖼️ 完美還原：中央獨立巨大 Google 標誌 (gg icon) ----------------
                 Positioned(
-                  left: 22,
-                  top: 450, // 完美落在黃金分割點
-                  width: 331,
-                  height: 56, // 稍微加高，按壓手感更紮實
+                  left: 121,
+                  top: 284,
+                  width: 119,
+                  height: 121.27,
+                  child: Image.asset(
+                    'assets/images/login/login1.png', // 💡 自動讀取你的官方彩色大 Logo 檔
+                    fit: BoxFit.contain,
+                  ),
+                ),
+
+                // ---------------- 🔘 完美還原：主要 Google 登入按鈕與文字 ----------------
+                Positioned(
+                  left: 17,
+                  top: 460,
+                  width: 340,
+                  height: 59,
                   child: GestureDetector(
-                    onTap: _isLoading ? null : _handleGoogleSignIn,
+                    onTap: _isLoading ? null : _handleGoogleSignIn, // 💡 點擊互動功能完好如初
                     child: Container(
                       decoration: BoxDecoration(
-                        color: const Color(0xFF5F33E1), // 換上系統主色調深紫色，點題且吸睛
-                        borderRadius: BorderRadius.circular(16),
+                        color: const Color(0xFF5F33E1), // background: #5F33E1;
+                        borderRadius: BorderRadius.circular(38), // border-radius: 38px;
+                        boxShadow: [
+                          // 完美整合 CSS 中的雙層奢華光影
+                          BoxShadow(
+                            color: const Color(0x00000000).withValues(alpha: 0.15), // M3 Elevation Light 5
+                            offset: const Offset(0, 8),
+                            blurRadius: 12,
+                            spreadRadius: 6,
+                          ),
+                          BoxShadow(
+                            color: const Color(0x00000000).withValues(alpha: 0.3), // drop-shadow
+                            offset: const Offset(0, 4),
+                            blurRadius: 4,
+                          ),
+                        ],
                       ),
                       child: _isLoading
                           ? const Center(
@@ -134,33 +146,18 @@ class _LoginScreenState extends State<LoginScreen> {
                                 child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                               ),
                             )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                // 白底圓形的 Google 標誌容器，讓彩色標誌在紫色背景上完美跳脫
-                                Container(
-                                  padding: const EdgeInsets.all(7),
-                                  decoration: const BoxDecoration(
-                                    color: Colors.white,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Image.asset(
-                                    'assets/images/login/login1.png', // 讀取你存好的官方 Logo
-                                    width: 18,
-                                    height: 18,
-                                  ),
+                          : const Center(
+                              child: Text(
+                                'Continue with Google',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontFamily: 'Archivo', // font-family: 'Archivo';
+                                  fontWeight: FontWeight.w700, // font-weight: 700;
+                                  fontSize: 20, // font-size: 20px;
+                                  color: Color(0xFFF6F1FB), // color: #F6F1FB;
+                                  letterSpacing: 1.0, // letter-spacing: 0.05em; (20 * 0.05 = 1.0)
                                 ),
-                                const SizedBox(width: 16),
-                                const Text(
-                                  'Continue with Google',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white, // 文字改為白色以利對比
-                                    letterSpacing: 0.2,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                     ),
                   ),
@@ -173,13 +170,14 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  // 背景模糊光暈元件
+  // 💡 升級版高斯模糊發光球渲染函式
   Widget _buildBlurEllipse({
     required double left,
     required double top,
     required double width,
     required double height,
-    required Color color,
+    required double blurRadius,
+    required List<Color> colors,
   }) {
     return Positioned(
       left: left,
@@ -189,13 +187,15 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Container(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: color,
-              blurRadius: 60,
-              spreadRadius: 25,
-            ),
-          ],
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: colors,
+          ),
+        ),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: blurRadius / 2, sigmaY: blurRadius / 2),
+          child: Container(color: Colors.transparent),
         ),
       ),
     );
