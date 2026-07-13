@@ -5,10 +5,10 @@ import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart';
 
 enum ScannerState {
-  capture, // Màn hình 1: Xem trước camera thời gian thực và chụp / hoặc chọn ảnh từ album
-  confirm, // Màn hình 2: Xác nhận ảnh vừa chụp/chọn và chuẩn bị tải lên
-  ocrResult, // Màn hình 3: Danh sách kết quả OCR menu
-  detail, // Màn hình 4: Mở rộng xem chi tiết thông tin món ăn
+  capture, // 畫面 1：預覽即時相機畫面和照片 / 或從相簿中選擇照片
+  confirm, // 畫面 2：確認剛才拍攝/選擇的照片並準備上傳
+  ocrResult, // 畫面 3：OCR 菜單結果列表
+  detail, // 畫面 4：展開查看食物詳細信息
 }
 
 class MenuScannerScreen extends StatefulWidget {
@@ -24,17 +24,17 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
   Uint8List? _imageBytes;
   final ImagePicker _picker = ImagePicker();
 
-  // Các biến cấu hình Camera
+  // 各變數配置 Camera
   CameraController? _cameraController;
   List<CameraDescription>? _cameras;
   bool _isCameraInitialized = false;
   bool _isFlashOn = false;
   bool _supportFlash =
-      true; // Biến cờ kiểm tra khả năng hỗ trợ Flash của phần cứng
+      true; // 檢查flas支援
 
   String _selectedDish = "陽春麵";
 
-  // Dữ liệu mock phục vụ hiển thị kết quả
+  // 虛擬資料/導入資料庫後可改為從資料庫讀取
   final List<String> _dishes = ["陽春麵", "餛飩麵", "香菇魚丸麵"];
   final Map<String, String> _dishDescriptions = {
     "陽春麵":
@@ -52,7 +52,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     _initializeCamera();
   }
 
-  // CẬP NHẬT: Khởi tạo camera an toàn, không bị crash bởi torchModeNotSupported
+  // 啟動相機
   Future<void> _initializeCamera() async {
     try {
       _cameras = await availableCameras();
@@ -66,15 +66,14 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
 
         await _cameraController!.initialize();
 
-        // SỬA LỖI TẠI ĐÂY: Thử bật/tắt flash một cách biệt lập.
-        // Nếu lỗi xảy ra ở đây, nó sẽ chỉ chuyển trạng thái _supportFlash = false chứ không làm sập toàn bộ hàm khởi tạo Camera.
+        // 如果在這裡發生錯誤，它只會將 _supportFlash = false，而不會使整個相機初始化函數崩潰。
         try {
           await _cameraController!.setFlashMode(FlashMode.off);
           _isFlashOn = false;
           _supportFlash = true;
         } catch (flashError) {
-          // Khi chạy trên Web/Laptop không có flash, dòng này sẽ hứng lỗi độc lập và bỏ qua êm đẹp
-          debugPrint("Thiết bị không hỗ trợ cấu hình Flash: $flashError");
+          // 用電腦測試時，通常會在這裡捕獲錯誤，因為這些設備不支援閃光燈。
+          debugPrint("此設備不支援閃光燈: $flashError");
           _supportFlash = false;
         }
 
@@ -84,18 +83,18 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
         });
       }
     } catch (e) {
-      debugPrint("Khởi tạo camera thất bại hoàn toàn: $e");
+      debugPrint("初始化相機失敗: $e");
     }
   }
 
-  // Hàm bật/tắt Đèn Flash an toàn
+  // 函數啟動/關閉閃光燈
   Future<void> _toggleFlash() async {
     if (_cameraController == null || !_cameraController!.value.isInitialized)
       return;
 
     if (!_supportFlash) {
       debugPrint(
-        "Thiết bị không hỗ trợ Đèn Flash (Laptop/Web). Button vô hiệu hóa.",
+        "此設備不支援閃光燈 (Laptop/Web). 按鈕已禁用。",
       );
       return;
     }
@@ -110,7 +109,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
         _isFlashOn = !_isFlashOn;
       });
     } catch (e) {
-      debugPrint("Lỗi điều khiển Flash: $e");
+      debugPrint("控制閃光燈錯誤: $e");
     }
   }
 
@@ -134,7 +133,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     }
   }
 
-  // Chọn ảnh từ thư viện máy
+  // 從相簿中選擇照片
   Future<void> _pickFromGallery() async {
     try {
       final XFile? pickedFile = await _picker.pickImage(
@@ -150,14 +149,14 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
         });
       }
     } catch (e) {
-      debugPrint("Đọc ảnh từ album thất bại: $e");
+      debugPrint("從相簿讀取照片失敗: $e");
     }
   }
 
-  // Chụp ảnh trực tiếp từ camera vật lý
+  // 直接從物理相機拍攝照片
   Future<void> _takePicture() async {
     if (_cameraController == null || !_cameraController!.value.isInitialized) {
-      debugPrint("Camera chưa được khởi tạo thành công");
+      debugPrint("相機尚未成功初始化");
       return;
     }
     if (_cameraController!.value.isTakingPicture) {
@@ -174,7 +173,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
         _currentState = ScannerState.confirm;
       });
     } catch (e) {
-      debugPrint("Chụp ảnh thất bại: $e");
+      debugPrint("拍攝照片失敗: $e");
     }
   }
 
@@ -184,7 +183,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     });
   }
 
-  // Hàm reset dọn dẹp ảnh cũ VÀ reload lại camera mới hoàn toàn
+  // 函數重置並重新加載相機
   void _resetToCaptureScreen() {
     setState(() {
       _imageBytes = null;
@@ -330,7 +329,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     }
   }
 
-  // ==================== [ MÀN HÌNH 1: PREVIEW CAMERA ] ====================
+  // ==================== [ 畫面1: CAMERA ] ====================
   Widget _buildCaptureScreen() {
     return Column(
       children: [
@@ -415,7 +414,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     );
   }
 
-  // ==================== [ MÀN HÌNH 2: XÁC NHẬN HÌNH ẢNH ] ====================
+  // ==================== [ 畫面 2: 確認圖片 ] ====================
   Widget _buildConfirmScreen() {
     return Column(
       children: [
@@ -464,7 +463,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     );
   }
 
-  // ==================== [ MÀN HÌNH 3 & 4: DANH SÁCH & CHI TIẾT OCR ] ====================
+  // ==================== [ 畫面 3 & 4: 名單 & OCR 文字辨識 ] ====================
   Widget _buildOcrResultScreen({required bool showDetail}) {
     return Column(
       children: [

@@ -42,6 +42,8 @@ dependencies:
   cloud_firestore: ^6.5.0
   flutter_map: ^8.3.1 # Leaflet 的 Flutter 實現版本
   latlong2: ^0.10.1 # 地圖經緯度座標計算庫
+  url_launcher: ^6.3.2
+  geolocator: ^14.0.3
 
 dev_dependencies:
   flutter_test:

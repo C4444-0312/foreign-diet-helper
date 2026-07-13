@@ -1,5 +1,5 @@
 import 'dart:convert'; // 解析 JSON
-import 'dart:ui'; // 引入 PlatformDispatcher 來抓取帳號本身的語系與地區
+import 'dart:ui';      // 引入 PlatformDispatcher 來抓取帳號本身的語系與地區
 import 'package:flutter/services.dart'; // 讀取本地資產檔
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -41,23 +41,16 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final prefs = await SharedPreferences.getInstance();
 
-      // 檢查是否為初次登入（尚未手動儲存過語系或國家）
-      if (!prefs.containsKey('user_language') ||
-          !prefs.containsKey('user_country')) {
-        // 抓取帳號綁定系統的 Locale（包含語言代碼與國家代碼）
+      if (!prefs.containsKey('user_language') || !prefs.containsKey('user_country')) {
         final Locale accountLocale = PlatformDispatcher.instance.locale;
-
-        // 智慧偵測並指派預設語言
+        
         if (!prefs.containsKey('user_language')) {
           String detectedLang = _mapLanguageCode(accountLocale.languageCode);
           await prefs.setString('user_language', detectedLang);
         }
-
-        // 智慧偵測並指派預設國家地區
+        
         if (!prefs.containsKey('user_country')) {
-          String detectedCountry = _mapCountryCode(
-            accountLocale.countryCode ?? 'US',
-          );
+          String detectedCountry = _mapCountryCode(accountLocale.countryCode ?? 'US');
           await prefs.setString('user_country', detectedCountry);
         }
       }
@@ -67,9 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _currentLanguage = prefs.getString('user_language') ?? 'English';
 
       // 讀取並解析資產夾中的 JSON 語系字典檔
-      final String jsonContent = await rootBundle.loadString(
-        'assets/lang/translations.json',
-      );
+      final String jsonContent = await rootBundle.loadString('assets/lang/translations.json');
       final Map<String, dynamic> decodedData = json.decode(jsonContent);
 
       setState(() {
@@ -87,80 +78,49 @@ class _HomeScreenState extends State<HomeScreen> {
   // 帳號語言代碼 -> 轉換為我們 JSON 字典支援的完整名稱
   String _mapLanguageCode(String code) {
     switch (code.toLowerCase()) {
-      case 'zh':
-        return 'Traditional Chinese';
-      case 'vi':
-        return 'Vietnamese';
-      case 'ja':
-        return 'Japanese';
-      case 'ko':
-        return 'Korean';
-      case 'th':
-        return 'Thai';
-      case 'id':
-        return 'Indonesian';
-      case 'ms':
-        return 'Malay';
+      case 'zh': return 'Traditional Chinese';
+      case 'vi': return 'Vietnamese';
+      case 'ja': return 'Japanese';
+      case 'ko': return 'Korean';
+      case 'th': return 'Thai';
+      case 'id': return 'Indonesian';
+      case 'ms': return 'Malay';
       case 'tl':
-      case 'fil':
-        return 'Filipino';
-      case 'es':
-        return 'Spanish';
-      case 'fr':
-        return 'French';
-      case 'de':
-        return 'German';
-      case 'hi':
-        return 'Hindi';
-      default:
-        return 'English';
+      case 'fil': return 'Filipino';
+      case 'es': return 'Spanish';
+      case 'fr': return 'French';
+      case 'de': return 'German';
+      case 'hi': return 'Hindi';
+      default: return 'English';
     }
   }
 
   // 帳號國家地區代碼 -> 轉換為我們支援的全球完整國家名稱
   String _mapCountryCode(String code) {
     switch (code.toUpperCase()) {
-      case 'TW':
-        return 'Taiwan';
-      case 'CA':
-        return 'Canada';
-      case 'US':
-        return 'United States';
-      case 'VN':
-        return 'Vietnam';
-      case 'JP':
-        return 'Japan';
-      case 'KR':
-        return 'Korea, South';
-      case 'TH':
-        return 'Thailand';
-      case 'ID':
-        return 'Indonesia';
-      case 'MY':
-        return 'Malaysia';
-      case 'PH':
-        return 'Philippines';
-      case 'GB':
-        return 'United Kingdom';
-      case 'AU':
-        return 'Australia';
-      case 'CN':
-        return 'China';
-      case 'IN':
-        return 'India';
-      case 'SG':
-        return 'Singapore';
-      default:
-        return 'United States';
+      case 'TW': return 'Taiwan';
+      case 'CA': return 'Canada';
+      case 'US': return 'United States';
+      case 'VN': return 'Vietnam';
+      case 'JP': return 'Japan';
+      case 'KR': return 'Korea, South';
+      case 'TH': return 'Thailand';
+      case 'ID': return 'Indonesia';
+      case 'MY': return 'Malaysia';
+      case 'PH': return 'Philippines';
+      case 'GB': return 'United Kingdom';
+      case 'AU': return 'Australia';
+      case 'CN': return 'China';
+      case 'IN': return 'India';
+      case 'SG': return 'Singapore';
+      default: return 'United States';
     }
   }
 
   // 翻譯工具防呆函式
   String _t(String key) {
     if (_isLangLoading || _localizedTexts.isEmpty) return '...';
-    return _localizedTexts[_currentLanguage]?[key] ??
-        _localizedTexts['English']?[key] ??
-        key;
+    return _localizedTexts[_currentLanguage]?[key] ?? _localizedTexts['English']?[key] ?? key;
   }
 
   // 支援全螢幕 SetLanguageScreen 跳轉與開箱回傳的全新方法
@@ -168,8 +128,7 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) =>
-            SetLanguageScreen(selectedLanguage: _currentLanguage),
+        builder: (context) => SetLanguageScreen(selectedLanguage: _currentLanguage),
       ),
     ).then((result) {
       if (result != null && result is Map<String, dynamic>) {
@@ -178,7 +137,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _currentLanguage = result['language'];
           }
           if (result['switchTab'] != null) {
-            _selectedIndex = result['switchTab'];
+            _selectedIndex = result['switchTab']; 
           }
         });
       }
@@ -187,35 +146,55 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    print(MediaQuery.of(context).padding.top);
+    // 即時偵測目前鍵盤是否開啟
+    final bool isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+
     return Scaffold(
+      resizeToAvoidBottomInset: false, // 鎖定 Scaffold，嚴禁原生推擠
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFE8F0FE), Color(0xFFFFF5E6), Color(0xFFEAFCEF)],
+            colors: [
+              Color(0xFFE8F0FE),
+              Color(0xFFFFF5E6),
+              Color(0xFFEAFCEF),
+            ],
           ),
         ),
         child: SafeArea(
           bottom: false,
-          child: Column(
+          child: Stack(
             children: [
-              // 運用 IndexedStack 管理 4 個功能分頁，切換時能留存各分頁的操作狀態
-              Expanded(
-                child: IndexedStack(
-                  index: _selectedIndex,
-                  children: [
-                    const AiFoodAdviserScreen(), // Index 0: AI 聊天
-                    const MenuScannerScreen(), // Index 1: 菜單掃描
-                    const RestaurantMapScreen(), // Index 2: OSM 地圖
-                    _buildProfileHome(), // Index 3: 原始個人設定主頁
-                  ],
+              // ----------------------------------------------------
+              // 📺 1. 主要內容分頁層 (填滿畫面，且底部高度完全固定)
+              // ----------------------------------------------------
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 83), // 永遠保留 83 像素給導覽列，使地圖尺寸絕對不變
+                  child: IndexedStack(
+                    index: _selectedIndex,
+                    children: [
+                      const AiFoodAdviserScreen(),  // Index 0: AI 聊天
+                      const MenuScannerScreen(),     // Index 1: 菜單掃描
+                      const RestaurantMapScreen(),   // Index 2: 地圖頁面
+                      _buildProfileHome(),           // Index 3: 個人設定主頁
+                    ],
+                  ),
                 ),
               ),
 
-              // 共用抽離一體化導覽列
-              _buildBottomDock(),
+              // ----------------------------------------------------
+              // 🟣 2. 共用導覽列層 (懸浮在最底部)
+              // ----------------------------------------------------
+              if (!isKeyboardOpen) // 當鍵盤亮起時，導覽列隱形，且完全不影響主要分頁的尺寸！
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: _buildBottomDock(),
+                ),
             ],
           ),
         ),
@@ -224,7 +203,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ==========================================
-  // 👤 Index 3: 移到此處的 Profile Home 頁面
+  // 👤 Index 3: Profile Home 頁面
   // ==========================================
   Widget _buildProfileHome() {
     final User? currentUser = FirebaseAuth.instance.currentUser;
@@ -241,12 +220,8 @@ class _HomeScreenState extends State<HomeScreen> {
               CircleAvatar(
                 radius: 26,
                 backgroundColor: const Color(0xFF5F33E1),
-                backgroundImage: currentUser?.photoURL != null
-                    ? NetworkImage(currentUser!.photoURL!)
-                    : null,
-                child: currentUser?.photoURL == null
-                    ? const Icon(Icons.person, color: Colors.white, size: 26)
-                    : null,
+                backgroundImage: currentUser?.photoURL != null ? NetworkImage(currentUser!.photoURL!) : null,
+                child: currentUser?.photoURL == null ? const Icon(Icons.person, color: Colors.white, size: 26) : null,
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -255,30 +230,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     Text(
                       _t('hello'),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        color: Colors.black54,
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: const TextStyle(fontSize: 15, color: Colors.black54, fontWeight: FontWeight.w500),
                     ),
                     Row(
                       children: [
                         Expanded(
                           child: Text(
                             currentUser?.displayName ?? 'Livia Vaccaro',
-                            style: const TextStyle(
-                              fontSize: 22,
-                              color: Colors.black87,
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: const TextStyle(fontSize: 22, color: Colors.black87, fontWeight: FontWeight.bold),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(
-                            Icons.logout,
-                            color: Color(0xFF5F33E1),
-                          ),
+                          icon: const Icon(Icons.logout, color: Color(0xFF5F33E1)),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
                           onPressed: () async {
@@ -286,9 +250,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             if (context.mounted) {
                               Navigator.pushReplacement(
                                 context,
-                                MaterialPageRoute(
-                                  builder: (context) => const StartScreen(),
-                                ),
+                                MaterialPageRoute(builder: (context) => const StartScreen()),
                               );
                             }
                           },
@@ -303,7 +265,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 24),
 
-          // COUNTRY 國家 (點擊帶入當前數值，前往設定頁)
+          // COUNTRY 國家
           _buildInfoRow(
             _t('country'),
             _currentCountry,
@@ -311,24 +273,21 @@ class _HomeScreenState extends State<HomeScreen> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) =>
-                      SetCountryScreen(selectedCountry: _currentCountry),
+                  builder: (context) => SetCountryScreen(selectedCountry: _currentCountry),
                 ),
               ).then((result) {
                 if (result != null && result is Map<String, dynamic>) {
                   setState(() {
-                    if (result['country'] != null)
-                      _currentCountry = result['country'];
-                    if (result['switchTab'] != null)
-                      _selectedIndex = result['switchTab'];
+                    if (result['country'] != null) _currentCountry = result['country'];
+                    if (result['switchTab'] != null) _selectedIndex = result['switchTab'];
                   });
                 }
               });
-            },
+            }
           ),
           const SizedBox(height: 14),
 
-          // LANGUAGE 語言 (點擊開起全螢幕語系頁)
+          // LANGUAGE 語言
           _buildInfoRow(
             _t('language'),
             _currentLanguage,
@@ -339,29 +298,15 @@ class _HomeScreenState extends State<HomeScreen> {
           // EATING PREFERENCES
           Text(
             _t('eating_pref'),
-            style: const TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.bold,
-              color: Colors.black,
-            ),
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.black),
           ),
           const SizedBox(height: 16),
 
           Row(
             children: [
-              _buildPreferenceCard(
-                '7',
-                _t('favorite'),
-                const Color(0xFF86F3C4),
-                const Color(0xFF0D7752),
-              ),
+              _buildPreferenceCard('7', _t('favorite'), const Color(0xFF86F3C4), const Color(0xFF0D7752)),
               const SizedBox(width: 16),
-              _buildPreferenceCard(
-                '5',
-                _t('hated'),
-                const Color.fromRGBO(253, 226, 220, 1),
-                const Color.fromRGBO(211, 57, 37, 1),
-              ),
+              _buildPreferenceCard('5', _t('hated'), const Color(0xFFFDE2DC), const Color(0xFFD33925)),
             ],
           ),
 
@@ -373,17 +318,10 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Text(
                 _t('fav_ingredients'),
-                style: const TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
-                ),
+                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.black),
               ),
               Container(
-                decoration: const BoxDecoration(
-                  color: Color.fromRGBO(30, 158, 113, 1),
-                  shape: BoxShape.circle,
-                ),
+                decoration: const BoxDecoration(color: Color.fromRGBO(30, 158, 113, 1), shape: BoxShape.circle),
                 padding: const EdgeInsets.all(3),
                 child: const Icon(Icons.add, color: Colors.white, size: 20),
               ),
@@ -392,24 +330,14 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 16),
 
           _buildIngredientsContainer([
-            'Pork',
-            'Noodle',
-            'Tomato',
-            'Egg',
-            'Beef',
-            'Pepper',
-            'Sausage',
+            'Pork', 'Noodle', 'Tomato', 'Egg', 'Beef', 'Pepper', 'Sausage'
           ]),
         ],
-      ), // 💡 完美閉合了先前遺漏的 Column 容器
-    ); // 💡 完美閉合了先前遺漏的 SingleChildScrollView
+      ), 
+    ); 
   }
 
-  Widget _buildInfoRow(
-    String title,
-    String value, {
-    required VoidCallback onTap,
-  }) {
+  Widget _buildInfoRow(String title, String value, {required VoidCallback onTap}) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -421,14 +349,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+            Text(title, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500)),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               decoration: BoxDecoration(
@@ -437,11 +358,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               child: Text(
                 value,
-                style: const TextStyle(
-                  color: Color.fromRGBO(95, 51, 225, 1),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                ),
+                style: const TextStyle(color: Color.fromRGBO(95, 51, 225, 1), fontWeight: FontWeight.bold, fontSize: 15),
               ),
             ),
           ],
@@ -450,38 +367,16 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildPreferenceCard(
-    String count,
-    String label,
-    Color bgColor,
-    Color textColor,
-  ) {
+  Widget _buildPreferenceCard(String count, String label, Color bgColor, Color textColor) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 20),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(24),
-        ),
+        decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(24)),
         child: Column(
           children: [
-            Text(
-              count,
-              style: TextStyle(
-                fontSize: 38,
-                fontWeight: FontWeight.bold,
-                color: textColor,
-              ),
-            ),
+            Text(count, style: TextStyle(fontSize: 38, fontWeight: FontWeight.bold, color: textColor)),
             const SizedBox(height: 2),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: Colors.black87,
-              ),
-            ),
+            Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.black87)),
           ],
         ),
       ),
@@ -500,29 +395,18 @@ class _HomeScreenState extends State<HomeScreen> {
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-            ),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
             child: Row(
               children: [
                 Container(
-                  width: 32,
-                  height: 32,
+                  width: 32, height: 32,
                   decoration: BoxDecoration(
                     color: const Color.fromRGBO(70, 198, 149, 1),
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
                 const SizedBox(width: 16),
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black87,
-                  ),
-                ),
+                Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black87)),
               ],
             ),
           );
@@ -531,13 +415,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // 💡 呼叫共用導覽列元件，並同步狀態
   Widget _buildBottomDock() {
     return CustomBottomDock(
       currentIndex: _selectedIndex,
       onTap: (index) {
         setState(() {
-          _selectedIndex = index;
+          _selectedIndex = index; 
         });
       },
     );
