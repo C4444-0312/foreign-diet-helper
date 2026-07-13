@@ -30,7 +30,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-
+  camera: ^0.10.5+9 # 請使用當時最新版本
+  image_picker: ^1.0.7 # 或最新版本
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   shared_preferences: ^2.2.0 # 💡 用來記住使用者是不是第一次打開
@@ -40,8 +41,8 @@ dependencies:
   google_sign_in: ^7.2.0
   cloud_firestore: ^6.5.0
   flutter_map: ^8.3.1 # Leaflet 的 Flutter 實現版本
-  latlong2: ^0.10.1    # 地圖經緯度座標計算庫
-  
+  latlong2: ^0.10.1 # 地圖經緯度座標計算庫
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

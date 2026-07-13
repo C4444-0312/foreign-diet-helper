@@ -9,16 +9,18 @@ class AiFoodAdviserScreen extends StatefulWidget {
 
 class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
   final TextEditingController _messageController = TextEditingController();
-  
+
   // 模擬對話紀錄，方便未來串接真實資料
   final List<Map<String, dynamic>> _messages = [
     {
-      "text": "Hello! I want to try Taiwanese breakfast, but I am allergic to peanuts. What should I avoid?",
-      "isUser": true
+      "text":
+          "Hello! I want to try Taiwanese breakfast, but I am allergic to peanuts. What should I avoid?",
+      "isUser": true,
     },
     {
-      "text": "Hi there! You should definitely avoid 'Shao Bing with Peanut Butter' (花生醬燒餅). Also, be cautious with some rice milk (米漿) as it often contains roasted peanuts. Stick to pure soy milk (豆漿) for safety!",
-      "isUser": false
+      "text":
+          "Hi there! You should definitely avoid 'Shao Bing with Peanut Butter' (花生醬燒餅). Also, be cautious with some rice milk (米漿) as it often contains roasted peanuts. Stick to pure soy milk (豆漿) for safety!",
+      "isUser": false,
     },
   ];
 
@@ -32,10 +34,7 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
   void _handleSendMessage() {
     if (_messageController.text.trim().isEmpty) return;
     setState(() {
-      _messages.add({
-        "text": _messageController.text.trim(),
-        "isUser": true,
-      });
+      _messages.add({"text": _messageController.text.trim(), "isUser": true});
       _messageController.clear();
     });
   }
@@ -43,7 +42,12 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 24.0, right: 24.0, top: 16.0, bottom: 24.0),
+      padding: const EdgeInsets.only(
+        left: 24.0,
+        right: 24.0,
+        top: 16.0,
+        bottom: 24.0,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -58,7 +62,7 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          
+
           // 副標題說明文字
           const Text(
             'Your personal culinary translator. Ask any questions about Taiwanese dishes or ingredients safely.',
@@ -69,7 +73,7 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          
+
           // 核心對話框容器
           Expanded(
             child: Container(
@@ -89,15 +93,21 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
                       itemCount: _messages.length,
                       itemBuilder: (context, index) {
                         final msg = _messages[index];
-                        return _buildChatBubble(msg['text'], isUser: msg['isUser']);
+                        return _buildChatBubble(
+                          msg['text'],
+                          isUser: msg['isUser'],
+                        );
                       },
                     ),
                   ),
                   const SizedBox(height: 12),
-                  
+
                   // 底部文字輸入與發送區
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(30),
@@ -106,7 +116,7 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
                           color: Colors.black.withValues(alpha: 0.05),
                           blurRadius: 10,
                           offset: const Offset(0, 2),
-                        )
+                        ),
                       ],
                     ),
                     child: Row(
@@ -114,11 +124,18 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
                         Expanded(
                           child: TextField(
                             controller: _messageController,
-                            style: const TextStyle(fontFamily: 'Lexend Deca', fontSize: 14),
+                            style: const TextStyle(
+                              fontFamily: 'Lexend Deca',
+                              fontSize: 14,
+                            ),
                             decoration: const InputDecoration(
                               border: InputBorder.none,
-                              hintText: 'Type ingredients or ask about menus...',
-                              hintStyle: TextStyle(color: Colors.grey, fontSize: 14),
+                              hintText:
+                                  'Type ingredients or ask about menus...',
+                              hintStyle: TextStyle(
+                                color: Colors.grey,
+                                fontSize: 14,
+                              ),
                             ),
                             onSubmitted: (_) => _handleSendMessage(),
                           ),
