@@ -41,18 +41,14 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final prefs = await SharedPreferences.getInstance();
 
-      // 檢查是否為初次登入（尚未手動儲存過語系或國家）
       if (!prefs.containsKey('user_language') || !prefs.containsKey('user_country')) {
-        // 抓取帳號綁定系統的 Locale（包含語言代碼與國家代碼）
         final Locale accountLocale = PlatformDispatcher.instance.locale;
         
-        // 智慧偵測並指派預設語言
         if (!prefs.containsKey('user_language')) {
           String detectedLang = _mapLanguageCode(accountLocale.languageCode);
           await prefs.setString('user_language', detectedLang);
         }
         
-        // 智慧偵測並指派預設國家地區
         if (!prefs.containsKey('user_country')) {
           String detectedCountry = _mapCountryCode(accountLocale.countryCode ?? 'US');
           await prefs.setString('user_country', detectedCountry);
@@ -150,7 +146,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 即時偵測目前鍵盤是否開啟
+    final bool isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+
     return Scaffold(
+      resizeToAvoidBottomInset: false, // 鎖定 Scaffold，嚴禁原生推擠
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -160,28 +160,41 @@ class _HomeScreenState extends State<HomeScreen> {
               Color(0xFFE8F0FE),
               Color(0xFFFFF5E6),
               Color(0xFFEAFCEF),
-                ],
-              ),
-            ),
+            ],
+          ),
+        ),
         child: SafeArea(
           bottom: false,
-          child: Column(
+          child: Stack(
             children: [
-              // 運用 IndexedStack 管理 4 個功能分頁，切換時能留存各分頁的操作狀態
-              Expanded(
-                child: IndexedStack(
-                  index: _selectedIndex,
-                  children: [
-                    const AiFoodAdviserScreen(),  // Index 0: AI 聊天
-                    const MenuScannerScreen(),     // Index 1: 菜單掃描
-                    const RestaurantMapScreen(),   // Index 2: OSM 地圖
-                    _buildProfileHome(),           // Index 3: 原始個人設定主頁
-                  ],
+              // ----------------------------------------------------
+              // 📺 1. 主要內容分頁層 (填滿畫面，且底部高度完全固定)
+              // ----------------------------------------------------
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 83), // 永遠保留 83 像素給導覽列，使地圖尺寸絕對不變
+                  child: IndexedStack(
+                    index: _selectedIndex,
+                    children: [
+                      const AiFoodAdviserScreen(),  // Index 0: AI 聊天
+                      const MenuScannerScreen(),     // Index 1: 菜單掃描
+                      const RestaurantMapScreen(),   // Index 2: 地圖頁面
+                      _buildProfileHome(),           // Index 3: 個人設定主頁
+                    ],
+                  ),
                 ),
               ),
 
-              // 共用抽離一體化導覽列
-              _buildBottomDock(),
+              // ----------------------------------------------------
+              // 🟣 2. 共用導覽列層 (懸浮在最底部)
+              // ----------------------------------------------------
+              if (!isKeyboardOpen) // 當鍵盤亮起時，導覽列隱形，且完全不影響主要分頁的尺寸！
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: _buildBottomDock(),
+                ),
             ],
           ),
         ),
@@ -190,7 +203,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ==========================================
-  // 👤 Index 3: 移到此處的 Profile Home 頁面
+  // 👤 Index 3: Profile Home 頁面
   // ==========================================
   Widget _buildProfileHome() {
     final User? currentUser = FirebaseAuth.instance.currentUser;
@@ -252,7 +265,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 24),
 
-          // COUNTRY 國家 (點擊帶入當前數值，前往設定頁)
+          // COUNTRY 國家
           _buildInfoRow(
             _t('country'),
             _currentCountry,
@@ -274,7 +287,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 14),
 
-          // LANGUAGE 語言 (點擊開起全螢幕語系頁)
+          // LANGUAGE 語言
           _buildInfoRow(
             _t('language'),
             _currentLanguage,
@@ -320,8 +333,8 @@ class _HomeScreenState extends State<HomeScreen> {
             'Pork', 'Noodle', 'Tomato', 'Egg', 'Beef', 'Pepper', 'Sausage'
           ]),
         ],
-      ), // 💡 完美閉合了先前遺漏的 Column 容器
-    ); // 💡 完美閉合了先前遺漏的 SingleChildScrollView
+      ), 
+    ); 
   }
 
   Widget _buildInfoRow(String title, String value, {required VoidCallback onTap}) {
@@ -402,7 +415,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // 💡 呼叫共用導覽列元件，並同步狀態
   Widget _buildBottomDock() {
     return CustomBottomDock(
       currentIndex: _selectedIndex,
