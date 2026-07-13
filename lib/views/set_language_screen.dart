@@ -56,9 +56,11 @@ class _SetLanguageScreenState extends State<SetLanguageScreen> {
     final query = _searchController.text.toLowerCase();
     setState(() {
       _filteredLanguages = _allLanguages
-          .where((lang) =>
-              lang['display']!.toLowerCase().contains(query) ||
-              lang['key']!.toLowerCase().contains(query))
+          .where(
+            (lang) =>
+                lang['display']!.toLowerCase().contains(query) ||
+                lang['key']!.toLowerCase().contains(query),
+          )
           .toList();
     });
   }
@@ -97,19 +99,61 @@ class _SetLanguageScreenState extends State<SetLanguageScreen> {
             child: Stack(
               children: [
                 // ---------------- ✨ 背景 6 顆幻彩高斯模糊發光球 (完全對齊規格) ----------------
-                _buildBlurEllipse(left: -16, top: -14, width: 70, height: 70, blurRadius: 75, colors: const [Color(0xFF46F080), Color(0x2646F08A)]),
-                _buildBlurEllipse(left: 304, top: 331, width: 118, height: 118, blurRadius: 75, colors: const [Color(0xFFEDF046), Color(0x26F0E946)]),
-                _buildBlurEllipse(left: 333, top: 232, width: 60, height: 60, blurRadius: 75, colors: const [Color(0xFF7C46F0), Color(0x267C46F0)]),
-                _buildBlurEllipse(left: 72, top: 210, width: 74, height: 74, blurRadius: 75, colors: const [Color(0xFF5F27FF), Color(0xFFCAB8FF)]),
-                _buildBlurEllipse(left: -29, top: 540, width: 96, height: 96, blurRadius: 75, colors: const [Color(0xFF46BDF0), Color(0x2646B3F0)]),
-                _buildBlurEllipse(left: 240, top: 767, width: 58, height: 58, blurRadius: 65, colors: const [Color(0xFFF0B646), Color(0x26F0CB46)]),
+                _buildBlurEllipse(
+                  left: -16,
+                  top: -14,
+                  width: 70,
+                  height: 70,
+                  blurRadius: 75,
+                  colors: const [Color(0xFF46F080), Color(0x2646F08A)],
+                ),
+                _buildBlurEllipse(
+                  left: 304,
+                  top: 331,
+                  width: 118,
+                  height: 118,
+                  blurRadius: 75,
+                  colors: const [Color(0xFFEDF046), Color(0x26F0E946)],
+                ),
+                _buildBlurEllipse(
+                  left: 333,
+                  top: 232,
+                  width: 60,
+                  height: 60,
+                  blurRadius: 75,
+                  colors: const [Color(0xFF7C46F0), Color(0x267C46F0)],
+                ),
+                _buildBlurEllipse(
+                  left: 72,
+                  top: 210,
+                  width: 74,
+                  height: 74,
+                  blurRadius: 75,
+                  colors: const [Color(0xFF5F27FF), Color(0xFFCAB8FF)],
+                ),
+                _buildBlurEllipse(
+                  left: -29,
+                  top: 540,
+                  width: 96,
+                  height: 96,
+                  blurRadius: 75,
+                  colors: const [Color(0xFF46BDF0), Color(0x2646B3F0)],
+                ),
+                _buildBlurEllipse(
+                  left: 240,
+                  top: 767,
+                  width: 58,
+                  height: 58,
+                  blurRadius: 65,
+                  colors: const [Color(0xFFF0B646), Color(0x26F0CB46)],
+                ),
 
                 // ---------------- 💜 完美還原：中間的橫向粉紫色 Banner (type bg) ----------------
                 Positioned(
                   left: -12,
                   top: 90,
                   width: 396,
-                  height: 66,
+                  height: 68,
                   child: Container(
                     color: const Color(0xFFA5A7FF), // background: #A5A7FF;
                   ),
@@ -145,16 +189,24 @@ class _SetLanguageScreenState extends State<SetLanguageScreen> {
                         height: 38,
                         child: Container(
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF5F7FA), // background: #F5F7FA;
+                            color: const Color(
+                              0xFFF5F7FA,
+                            ), // background: #F5F7FA;
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: TextField(
                             controller: _searchController,
                             autofocus: true,
-                            style: const TextStyle(fontFamily: 'Lexend Deca', fontSize: 15),
+                            style: const TextStyle(
+                              fontFamily: 'Lexend Deca',
+                              fontSize: 15,
+                            ),
                             decoration: const InputDecoration(
                               border: InputBorder.none,
-                              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8), // 💡 contentPadding 修正
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ), // 💡 contentPadding 修正
                               hintText: 'Search language...',
                               hintStyle: TextStyle(color: Color(0xFF6E6A7C)),
                             ),
@@ -188,7 +240,9 @@ class _SetLanguageScreenState extends State<SetLanguageScreen> {
                     padding: EdgeInsets.zero,
                     icon: Icon(
                       _isSearching ? Icons.close_rounded : Icons.search_rounded,
-                      color: const Color(0xFF1E1E1E), // border: 3.5px solid #1E1E1E;
+                      color: const Color(
+                        0xFF1E1E1E,
+                      ), // border: 3.5px solid #1E1E1E;
                       size: 26,
                     ),
                     onPressed: () {
@@ -207,14 +261,17 @@ class _SetLanguageScreenState extends State<SetLanguageScreen> {
                 // ---------------- 📦 語系清單滾動區 (Frame 22) ----------------
                 Positioned(
                   left: 16,
-                  top: 152, // 緊貼紫色 Banner 下緣
+                  top: 157, // 緊貼紫色 Banner 下緣
                   width: 340,
                   height: 595, // 限定在底座導覽列上緣為止
                   child: _filteredLanguages.isEmpty
                       ? const Center(
                           child: Text(
                             'No results found',
-                            style: TextStyle(fontFamily: 'Lexend Deca', color: Color(0xFF6E6A7C)),
+                            style: TextStyle(
+                              fontFamily: 'Lexend Deca',
+                              color: Color(0xFF6E6A7C),
+                            ),
                           ),
                         )
                       : ListView.builder(
@@ -222,25 +279,34 @@ class _SetLanguageScreenState extends State<SetLanguageScreen> {
                           itemCount: _filteredLanguages.length,
                           itemBuilder: (context, index) {
                             final lang = _filteredLanguages[index];
-                            final bool isChecked = _chosenLanguage == lang['key'];
+                            final bool isChecked =
+                                _chosenLanguage == lang['key'];
 
                             return GestureDetector(
                               onTap: () => _selectAndPop(lang['key']!),
                               child: Container(
                                 width: 300,
                                 height: 66,
-                                margin: const EdgeInsets.only(bottom: 14), // 對齊外距卡片高度規格
+                                margin: const EdgeInsets.only(
+                                  bottom: 14,
+                                ), // 對齊外距卡片高度規格
                                 decoration: BoxDecoration(
                                   color: Colors.white, // background: #FFFFFF;
-                                  borderRadius: BorderRadius.circular(15), // border-radius: 15px;
+                                  borderRadius: BorderRadius.circular(
+                                    15,
+                                  ), // border-radius: 15px;
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.04), // box-shadow: 0px 4px 32px rgba(0,0,0,0.04);
+                                      color: Colors.black.withValues(
+                                        alpha: 0.04,
+                                      ), // box-shadow: 0px 4px 32px rgba(0,0,0,0.04);
                                       offset: const Offset(0, 4),
                                       blurRadius: 32,
                                     ),
                                     BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.15), // drop-shadow(0px 4px 4px rgba(0,0,0,0.25));
+                                      color: Colors.black.withValues(
+                                        alpha: 0.15,
+                                      ), // drop-shadow(0px 4px 4px rgba(0,0,0,0.25));
                                       offset: const Offset(0, 4),
                                       blurRadius: 4,
                                     ),
@@ -272,11 +338,16 @@ class _SetLanguageScreenState extends State<SetLanguageScreen> {
                                       child: Center(
                                         child: Icon(
                                           isChecked
-                                              ? Icons.radio_button_checked_rounded
+                                              ? Icons
+                                                    .radio_button_checked_rounded
                                               : Icons.radio_button_off_rounded,
                                           color: isChecked
-                                              ? const Color(0xFF6750A4) // M3/sys/light/primary
-                                              : const Color(0xFF49454F), // M3/sys/light/on-surface-variant
+                                              ? const Color(
+                                                  0xFF6750A4,
+                                                ) // M3/sys/light/primary
+                                              : const Color(
+                                                  0xFF49454F,
+                                                ), // M3/sys/light/on-surface-variant
                                           size: 24,
                                         ),
                                       ),
