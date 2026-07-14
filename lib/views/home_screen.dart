@@ -177,9 +177,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     index: _selectedIndex,
                     children: [
                       const AiFoodAdviserScreen(),  // Index 0: AI 聊天
-                      const MenuScannerScreen(),     // Index 1: 菜單掃描
-                      const RestaurantMapScreen(),   // Index 2: 地圖頁面
-                      _buildProfileHome(),           // Index 3: 個人設定主頁
+                      // 💡 關鍵修正：將當前分頁是否啟動的狀態傳給相機，避免切換分頁時相機在背景狂燒電
+                      MenuScannerScreen(isActive: _selectedIndex == 1), // Index 1: 菜單掃描
+                      const RestaurantMapScreen(),   // Index 2: OSM 地圖
+                      _buildProfileHome(),           // Index 3: 原始個人設定主頁
                     ],
                   ),
                 ),

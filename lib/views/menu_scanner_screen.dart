@@ -3,16 +3,23 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart'; 
+import 'package:path_provider/path_provider.dart'; 
 
 enum ScannerState {
-  capture, // 畫面 1：預覽即時相機畫面和照片 / 或從相簿中選擇照片
-  confirm, // 畫面 2：確認剛才拍攝/選擇的照片並準備上傳
-  ocrResult, // 畫面 3：OCR 菜單結果列表
-  detail, // 畫面 4：展開查看食物詳細信息
+  capture, 
+  confirm, 
+  ocrResult, 
+  detail, 
 }
 
 class MenuScannerScreen extends StatefulWidget {
-  const MenuScannerScreen({super.key});
+  final bool isActive; 
+
+  const MenuScannerScreen({
+    super.key,
+    this.isActive = true, 
+  });
 
   @override
   State<MenuScannerScreen> createState() => _MenuScannerScreenState();
@@ -24,18 +31,21 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
   Uint8List? _imageBytes;
   final ImagePicker _picker = ImagePicker();
 
-  // 各變數配置 Camera
   CameraController? _cameraController;
   List<CameraDescription>? _cameras;
   bool _isCameraInitialized = false;
   bool _isFlashOn = false;
-  bool _supportFlash =
-      true; // 檢查flas支援
+  bool _supportFlash = true; 
+
+  // 防止非同步初始化與釋放衝突的保護鎖
+  bool _isCameraInitializing = false;
+
+  bool _isOcrLoading = false;
+  final TextRecognizer _textRecognizer = TextRecognizer(script: TextRecognitionScript.chinese); 
 
   String _selectedDish = "陽春麵";
 
-  // 虛擬資料/導入資料庫後可改為從資料庫讀取
-  final List<String> _dishes = ["陽春麵", "餛飩麵", "香菇魚丸麵"];
+  List<String> _dishes = ["陽春麵", "餛飩麵", "香菇魚丸麵"];
   final Map<String, String> _dishDescriptions = {
     "陽春麵":
         "A traditional Taiwanese noodle dish known for their simple yet comforting flavor. The dish typically consists of wheat noodles served in a light broth seasoned with soy sauce, fried shallots, sesame oil, white pepper, and topped with chopped spring onions. Depending on the restaurant, it may also include vegetables, braised egg, meatballs, or braised pork sauce.",
@@ -49,53 +59,118 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _initializeCamera();
+    // 💡 只有在 isActive 為 true 時才允許啟動相機
+    if (widget.isActive && _currentState == ScannerState.capture) {
+      _initializeCamera();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant MenuScannerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 監聽外層 Tab 的即時切換狀態
+    if (widget.isActive != oldWidget.isActive) {
+      if (widget.isActive) {
+        if (_currentState == ScannerState.capture) {
+          _initializeCamera();
+        }
+      } else {
+        _deinitializeCamera();
+      }
+    }
   }
 
   // 啟動相機
   Future<void> _initializeCamera() async {
+    // 💡 鐵律防線 1：如果 isActive 為 false，絕對直接攔截，不允許開啟相機！
+    if (!widget.isActive) {
+      debugPrint("📷 [相機攔截] 當前分頁非活動狀態，拒絕初始化相機。");
+      return;
+    }
+    if (_isCameraInitializing) return;
+    if (_cameraController != null && _cameraController!.value.isInitialized) return;
+
+    setState(() {
+      _isCameraInitializing = true;
+    });
+
     try {
       _cameras = await availableCameras();
       if (_cameras != null && _cameras!.isNotEmpty) {
-        _cameraController = CameraController(
+        // 非同步取得後，再次確認是否已被切換
+        if (!widget.isActive || _currentState != ScannerState.capture) {
+          setState(() {
+            _isCameraInitializing = false;
+          });
+          return;
+        }
+
+        final controller = CameraController(
           _cameras![0],
-          ResolutionPreset.high,
+          ResolutionPreset.high, 
           imageFormatGroup: ImageFormatGroup.jpeg,
           enableAudio: false,
         );
 
-        await _cameraController!.initialize();
+        _cameraController = controller;
+        await controller.initialize();
 
-        // 如果在這裡發生錯誤，它只會將 _supportFlash = false，而不會使整個相機初始化函數崩潰。
+        if (!mounted || !widget.isActive || _currentState != ScannerState.capture) {
+          await controller.dispose();
+          _cameraController = null;
+          setState(() {
+            _isCameraInitializing = false;
+          });
+          return;
+        }
+
         try {
-          await _cameraController!.setFlashMode(FlashMode.off);
+          await controller.setFlashMode(FlashMode.off);
           _isFlashOn = false;
           _supportFlash = true;
         } catch (flashError) {
-          // 用電腦測試時，通常會在這裡捕獲錯誤，因為這些設備不支援閃光燈。
           debugPrint("此設備不支援閃光燈: $flashError");
           _supportFlash = false;
         }
 
-        if (!mounted) return;
         setState(() {
           _isCameraInitialized = true;
         });
       }
     } catch (e) {
       debugPrint("初始化相機失敗: $e");
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isCameraInitializing = false;
+        });
+      }
+    }
+  }
+
+  // 強制完全關閉相機
+  Future<void> _deinitializeCamera() async {
+    if (_cameraController != null) {
+      final controller = _cameraController;
+      _cameraController = null; 
+      if (mounted) {
+        setState(() {
+          _isCameraInitialized = false;
+        });
+      }
+      await controller!.dispose();
+      debugPrint("📷 相機硬體已成功釋放關閉。");
     }
   }
 
   // 函數啟動/關閉閃光燈
   Future<void> _toggleFlash() async {
-    if (_cameraController == null || !_cameraController!.value.isInitialized)
+    if (_cameraController == null || !_cameraController!.value.isInitialized) {
       return;
+    }
 
     if (!_supportFlash) {
-      debugPrint(
-        "此設備不支援閃光燈 (Laptop/Web). 按鈕已禁用。",
-      );
+      debugPrint("此設備不支援閃光燈 (Laptop/Web). 按鈕已禁用。");
       return;
     }
 
@@ -117,19 +192,18 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _cameraController?.dispose();
+    _textRecognizer.close(); 
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final CameraController? cameraController = _cameraController;
-    if (cameraController == null || !cameraController.value.isInitialized)
-      return;
-
     if (state == AppLifecycleState.inactive) {
-      cameraController.dispose();
+      _deinitializeCamera();
     } else if (state == AppLifecycleState.resumed) {
-      _initializeCamera();
+      if (widget.isActive && _currentState == ScannerState.capture) {
+        _initializeCamera();
+      }
     }
   }
 
@@ -142,6 +216,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
       );
       if (pickedFile != null) {
         final Uint8List bytes = await pickedFile.readAsBytes();
+        await _deinitializeCamera(); // 選擇照片後立即關閉相機
         if (!mounted) return;
         setState(() {
           _imageBytes = bytes;
@@ -167,6 +242,8 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
       final XFile picture = await _cameraController!.takePicture();
       final Uint8List bytes = await picture.readAsBytes();
 
+      await _deinitializeCamera(); // 拍攝成功後，立刻釋放相機硬體
+
       if (!mounted) return;
       setState(() {
         _imageBytes = bytes;
@@ -177,20 +254,70 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     }
   }
 
-  void _simulateOCR() {
+  // Google ML Kit 繁體中文 OCR 核心文字辨識 + 智慧過濾
+  Future<void> _performOCR() async {
+    if (_imageBytes == null) return;
+
     setState(() {
-      _currentState = ScannerState.ocrResult;
+      _isOcrLoading = true;
     });
+
+    try {
+      final Directory tempDir = await getTemporaryDirectory();
+      final File tempFile = File('${tempDir.path}/temp_ocr_img.jpg');
+      await tempFile.writeAsBytes(_imageBytes!);
+
+      final InputImage inputImage = InputImage.fromFile(tempFile);
+      final RecognizedText recognizedText = await _textRecognizer.processImage(inputImage);
+
+      // 💡 關鍵優化 1：將 OCR 抓到的原始文字進行「正規化」
+      // 移除換行、空格、阿拉伯數字、特殊符號，只留下純中文字元，徹底解決「陽春麵 50元」這種字串被干擾的問題！
+      final String rawText = recognizedText.text;
+      final String normalizedText = rawText.replaceAll(RegExp(r'[^\u4e00-\u9fa5]'), '');
+      
+      debugPrint("🔍 OCR 原始文字:\n$rawText");
+      debugPrint("🧼 正規化後文字: $normalizedText");
+
+      // 💡 關鍵優化 2：寬鬆包含比對
+      List<String> matchedDishes = [];
+      for (String dish in _dishDescriptions.keys) {
+        if (normalizedText.contains(dish)) {
+          matchedDishes.add(dish);
+        }
+      }
+
+      setState(() {
+        if (matchedDishes.isNotEmpty) {
+          _dishes = matchedDishes; 
+        } else {
+          // 如果真的都沒對上，退回預設名單
+          _dishes = ["陽春麵", "餛飩麵", "香菇魚丸麵"];
+        }
+        _currentState = ScannerState.ocrResult;
+      });
+
+    } catch (e) {
+      debugPrint("❌ OCR 辨識異常: $e");
+      setState(() {
+        _currentState = ScannerState.ocrResult; 
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isOcrLoading = false;
+        });
+      }
+    }
   }
 
-  // 函數重置並重新加載相機
   void _resetToCaptureScreen() {
     setState(() {
       _imageBytes = null;
       _currentState = ScannerState.capture;
-      _isCameraInitialized = false;
     });
-    _initializeCamera();
+    if (widget.isActive) {
+      _initializeCamera(); 
+    }
   }
 
   @override
@@ -201,7 +328,6 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            //background gradient colors
             colors: [
               Color.fromRGBO(255, 251, 242, 1),
               Color.fromRGBO(224, 250, 246, 0.8),
@@ -231,28 +357,17 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
   }
 
   Widget _buildTopBar() {
-    // 判斷目前是否在 OCR 結果頁面或菜單詳細頁面
     bool isOcrOrDetail =
         _currentState == ScannerState.ocrResult ||
         _currentState == ScannerState.detail;
 
     return Padding(
-      // Top bar 外層間距
       padding: const EdgeInsets.only(left: 16, right: 16, top: 10),
-
-      // 讓 Stack 撐滿整個螢幕寬度
       child: SizedBox(
         width: double.infinity,
-
         child: Stack(
           alignment: Alignment.center,
-
           children: [
-            // ==============================
-            // Element 1: 返回按鈕 (Back Button)
-            // 位置：左上角
-            // 功能：OCR結果頁返回上一頁
-            // ==============================
             if (isOcrOrDetail)
               Positioned(
                 left: 0,
@@ -265,23 +380,15 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
                   ),
                   onPressed: () {
                     setState(() {
-                      // 如果目前在詳細頁，返回 OCR 結果頁
                       if (_currentState == ScannerState.detail) {
                         _currentState = ScannerState.ocrResult;
-                      }
-                      // 否則返回確認頁
-                      else {
+                      } else {
                         _currentState = ScannerState.confirm;
                       }
                     });
                   },
                 ),
               ),
-
-            // ==============================
-            // Element 2: 標題文字 (Title)
-            // 位置：畫面中央
-            // ==============================
             const Text(
               'Menu Scanner',
               style: TextStyle(
@@ -291,12 +398,6 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
                 color: Color(0xFF24252C),
               ),
             ),
-
-            // ==============================
-            // Element 3: 關閉按鈕 (Close Button)
-            // 位置：右上角
-            // 功能：返回拍攝畫面
-            // ==============================
             if (isOcrOrDetail)
               Positioned(
                 right: 0,
@@ -329,7 +430,6 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     }
   }
 
-  // ==================== [ 畫面1: CAMERA ] ====================
   Widget _buildCaptureScreen() {
     return Column(
       children: [
@@ -345,16 +445,16 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
           child: _isCameraInitialized && _cameraController != null
               ? LayoutBuilder(
                   builder: (context, constraints) {
+                    final double cameraRatio = _cameraController!.value.aspectRatio;
+
                     return SizedBox(
                       width: constraints.maxWidth,
                       height: constraints.maxHeight,
                       child: FittedBox(
-                        fit: BoxFit.cover,
+                        fit: BoxFit.cover, 
                         child: SizedBox(
                           width: constraints.maxWidth,
-                          height:
-                              constraints.maxWidth /
-                              _cameraController!.value.aspectRatio,
+                          height: constraints.maxWidth * cameraRatio, 
                           child: CameraPreview(_cameraController!),
                         ),
                       ),
@@ -414,7 +514,6 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     );
   }
 
-  // ==================== [ 畫面 2: 確認圖片 ] ====================
   Widget _buildConfirmScreen() {
     return Column(
       children: [
@@ -435,7 +534,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
             ),
             const SizedBox(width: 40),
             GestureDetector(
-              onTap: _simulateOCR,
+              onTap: _isOcrLoading ? null : _performOCR, 
               child: Container(
                 width: 84,
                 height: 84,
@@ -450,11 +549,15 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
                     ),
                   ],
                 ),
-                child: const Icon(
-                  Icons.file_upload_outlined,
-                  color: Colors.white,
-                  size: 40,
-                ),
+                child: _isOcrLoading
+                    ? const Center(
+                        child: CircularProgressIndicator(color: Colors.white),
+                      )
+                    : const Icon(
+                        Icons.file_upload_outlined,
+                        color: Colors.white,
+                        size: 40,
+                      ),
               ),
             ),
           ],
@@ -463,7 +566,6 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     );
   }
 
-  // ==================== [ 畫面 3 & 4: 名單 & OCR 文字辨識 ] ====================
   Widget _buildOcrResultScreen({required bool showDetail}) {
     return Column(
       children: [
@@ -591,7 +693,6 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
                         gradient: const LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          //color of detail information
                           colors: [
                             Color.fromRGBO(113, 107, 227, 0.7),
                             Color.fromRGBO(117, 109, 206, 0.7),
