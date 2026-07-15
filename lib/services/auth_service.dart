@@ -96,7 +96,7 @@ class AuthService {
 
       // 寫入基本使用者資料（完全符合你的欄位需求）
       await userDocRef.set({
-        'id': user.uid, // Google ID / Firebase UID
+        'user_id': user.uid, // Google ID / Firebase UID
         'role': 'user', // 預設為一般使用者
         'name': user.displayName ?? 'New User', // Google 帳號名稱
         'email': user.email ?? '', // Google 電子郵件
