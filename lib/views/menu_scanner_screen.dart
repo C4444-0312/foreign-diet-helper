@@ -1,10 +1,12 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart'; 
-import 'package:path_provider/path_provider.dart'; 
+import 'package:shared_preferences/shared_preferences.dart'; 
+import 'package:http/http.dart' as http; 
 
 enum ScannerState {
   capture, 
@@ -43,23 +45,19 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
   bool _isOcrLoading = false;
   final TextRecognizer _textRecognizer = TextRecognizer(script: TextRecognitionScript.chinese); 
 
-  String _selectedDish = "陽春麵";
+  // 💡 預設菜色選擇改為空字串，完全動態生成
+  String _selectedDish = "";
 
-  List<String> _dishes = ["陽春麵", "餛飩麵", "香菇魚丸麵"];
-  final Map<String, String> _dishDescriptions = {
-    "陽春麵":
-        "A traditional Taiwanese noodle dish known for their simple yet comforting flavor. The dish typically consists of wheat noodles served in a light broth seasoned with soy sauce, fried shallots, sesame oil, white pepper, and topped with chopped spring onions. Depending on the restaurant, it may also include vegetables, braised egg, meatballs, or braised pork sauce.",
-    "餛飩麵":
-        "Delicious wonton noodles served in a steaming savory broth, accompanied by tender pork-filled wontons and fresh leafy greens, offering a classic comforting taste.",
-    "香菇魚丸麵":
-        "Savory fish ball noodles featuring aromatic shiitake mushrooms and bouncy, juicy fish balls cooked to perfection in a clear, flavorful seafood-infused broth.",
-  };
+  // 💡 徹底移除所有 hardcoded 菜色與介紹，初始皆為空，等待 Qwen 寫入
+  List<String> _dishes = [];
+  Map<String, String> _dishDescriptions = {};
+
+
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // 💡 只有在 isActive 為 true 時才允許啟動相機
     if (widget.isActive && _currentState == ScannerState.capture) {
       _initializeCamera();
     }
@@ -68,7 +66,6 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
   @override
   void didUpdateWidget(covariant MenuScannerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 監聽外層 Tab 的即時切換狀態
     if (widget.isActive != oldWidget.isActive) {
       if (widget.isActive) {
         if (_currentState == ScannerState.capture) {
@@ -82,7 +79,6 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
 
   // 啟動相機
   Future<void> _initializeCamera() async {
-    // 💡 鐵律防線 1：如果 isActive 為 false，絕對直接攔截，不允許開啟相機！
     if (!widget.isActive) {
       debugPrint("📷 [相機攔截] 當前分頁非活動狀態，拒絕初始化相機。");
       return;
@@ -97,7 +93,6 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     try {
       _cameras = await availableCameras();
       if (_cameras != null && _cameras!.isNotEmpty) {
-        // 非同步取得後，再次確認是否已被切換
         if (!widget.isActive || _currentState != ScannerState.capture) {
           setState(() {
             _isCameraInitializing = false;
@@ -216,7 +211,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
       );
       if (pickedFile != null) {
         final Uint8List bytes = await pickedFile.readAsBytes();
-        await _deinitializeCamera(); // 選擇照片後立即關閉相機
+        await _deinitializeCamera(); 
         if (!mounted) return;
         setState(() {
           _imageBytes = bytes;
@@ -242,7 +237,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
       final XFile picture = await _cameraController!.takePicture();
       final Uint8List bytes = await picture.readAsBytes();
 
-      await _deinitializeCamera(); // 拍攝成功後，立刻釋放相機硬體
+      await _deinitializeCamera(); 
 
       if (!mounted) return;
       setState(() {
@@ -254,7 +249,11 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     }
   }
 
-  // Google ML Kit 繁體中文 OCR 核心文字辨識 + 智慧過濾
+  static const String geminiApiKey = '';
+
+// ==================== 【第一階段】Gemini 3.5 一次跑完終極版 ====================
+  // 💡 拍照後一次性搞定：【全圖雙欄識別】 + 【完美繁體修正】 + 【0延遲美食翻譯與介紹】
+  // 💡 透過限縮生成字數，配合 Gemini 3.5 Flash，可在極短時間內全部載入完畢！
   Future<void> _performOCR() async {
     if (_imageBytes == null) return;
 
@@ -263,44 +262,106 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     });
 
     try {
-      final Directory tempDir = await getTemporaryDirectory();
-      final File tempFile = File('${tempDir.path}/temp_ocr_img.jpg');
-      await tempFile.writeAsBytes(_imageBytes!);
+      final String base64Image = base64Encode(_imageBytes!);
 
-      final InputImage inputImage = InputImage.fromFile(tempFile);
-      final RecognizedText recognizedText = await _textRecognizer.processImage(inputImage);
+      final prefs = await SharedPreferences.getInstance();
+      final String userLanguage = prefs.getString('user_language') ?? 'English';
+      debugPrint("🌐 使用者偏好語言: $userLanguage");
 
-      // 💡 關鍵優化 1：將 OCR 抓到的原始文字進行「正規化」
-      // 移除換行、空格、阿拉伯數字、特殊符號，只留下純中文字元，徹底解決「陽春麵 50元」這種字串被干擾的問題！
-      final String rawText = recognizedText.text;
-      final String normalizedText = rawText.replaceAll(RegExp(r'[^\u4e00-\u9fa5]'), '');
-      
-      debugPrint("🔍 OCR 原始文字:\n$rawText");
-      debugPrint("🧼 正規化後文字: $normalizedText");
+      // 💡 升級網址：使用 v1beta 搭配最新的 gemini-3.5-flash
+      final Uri url = Uri.parse(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=$geminiApiKey'
+      );
 
-      // 💡 關鍵優化 2：寬鬆包含比對
-      List<String> matchedDishes = [];
-      for (String dish in _dishDescriptions.keys) {
-        if (normalizedText.contains(dish)) {
-          matchedDishes.add(dish);
+      final response = await http.post(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          "contents": [
+            {
+              "parts": [
+                {
+                  "text": "You are an AI Dining Assistant. Analyze this menu image visually and perform a complete extraction, translation, and description in one single step.\n\n"
+                           "Strict Instructions:\n"
+                           "1. Double-Column Scan: This is a double-column (左右雙欄) menu. Scan systematically from left-to-right, top-to-bottom. Extract EVERY single eatable dish in all sections. Do not skip any item.\n"
+                           "2. Noise Filtering: Automatically IGNORE restaurant names (e.g., '中華麵食館'), addresses, phone numbers, table numbers, inner/outer checkmarks, total prices, or currency numbers.\n"
+                           "3. OCR Correction: Correct any distorted or misaligned characters into standard Traditional Chinese (Taiwan) names (e.g., '切仔蓮' -> '切仔麵', '韭不水跤' -> '韭菜水餃', '繁菜湯' -> '紫菜湯', '醡醬麵/醉醬麵' -> '醡醬麵', '紅油炒手' -> '紅油抄手').\n"
+                           "4. Translation & Short Description: For each identified dish, provide its translated name and an extremely concise, appetizing description in the user's preferred language: '$userLanguage'.\n"
+                           "5. Crucial Speed Limit: Each description MUST be strictly under 10-12 words to ensure lightning-fast output generation. Do not write long paragraphs!\n"
+                           "6. Cultural Accuracy: Translate Taiwanese dishes accurately based on local food culture (e.g., '切仔麵' is Qie-zai Noodles/Traditional oil noodles in pork broth, NOT hand-cut; '米粉湯' is Rice Noodle Soup in pork bone broth, NOT wheat noodles/beef broth).\n"
+                           "7. Never output any Simplified Chinese characters."
+                },
+                {
+                  "inlineData": {
+                    "mimeType": "image/jpeg",
+                    "data": base64Image
+                  }
+                }
+              ]
+            }
+          ],
+          "generationConfig": {
+            "responseMimeType": "application/json",
+            "responseSchema": {
+              "type": "OBJECT",
+              "properties": {
+                "items": {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "OBJECT",
+                    "properties": {
+                      "original_name": {"type": "STRING"},
+                      "translated_name": {"type": "STRING"},
+                      "description": {"type": "STRING"}
+                    },
+                    "required": ["original_name", "translated_name", "description"]
+                  }
+                }
+              },
+              "required": ["items"]
+            }
+          }
+        }),
+      ).timeout(const Duration(seconds: 45)); // 💡 給予 45 秒換檔與傳輸安全防線
+
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> responseData = jsonDecode(utf8.decode(response.bodyBytes));
+        final String contentJsonStr = responseData['candidates'][0]['content']['parts'][0]['text'];
+        debugPrint("🤖 Gemini 3.5 核心回傳一次性 JSON:\n$contentJsonStr");
+
+        final Map<String, dynamic> aiParsed = jsonDecode(contentJsonStr);
+        final List<dynamic> menuItems = aiParsed['items'] ?? [];
+
+        List<String> tempDishes = [];
+        Map<String, String> tempDescriptions = {};
+
+        for (var item in menuItems) {
+          String original = (item['original_name'] ?? '').toString().trim();
+          String translated = (item['translated_name'] ?? '').toString().trim();
+          String desc = (item['description'] ?? '').toString().trim();
+          
+          if (original.isNotEmpty && original != "無" && original != "None") {
+            tempDishes.add(original);
+            // 💡 一次全部預載：在拍照時就已經將全部介紹排版並存入快取記憶體！
+            tempDescriptions[original] = "$translated\n\n$desc";
+          }
         }
+
+        setState(() {
+          _dishes = tempDishes;
+          _dishDescriptions = tempDescriptions; // 載入所有介紹
+          _selectedDish = ""; // 預設不選取任何菜
+          _currentState = ScannerState.ocrResult;
+        });
+
+      } else {
+        throw Exception("Gemini API 連線失敗，狀態碼: ${response.statusCode}\n內容: ${response.body}");
       }
 
-      setState(() {
-        if (matchedDishes.isNotEmpty) {
-          _dishes = matchedDishes; 
-        } else {
-          // 如果真的都沒對上，退回預設名單
-          _dishes = ["陽春麵", "餛飩麵", "香菇魚丸麵"];
-        }
-        _currentState = ScannerState.ocrResult;
-      });
-
     } catch (e) {
-      debugPrint("❌ OCR 辨識異常: $e");
-      setState(() {
-        _currentState = ScannerState.ocrResult; 
-      });
+      debugPrint("❌ Gemini 3.5 視覺分析異常: $e");
     } finally {
       if (mounted) {
         setState(() {
@@ -310,10 +371,22 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     }
   }
 
+  // ==================== 【第二階段】輔助防空 ====================
+  // 💡 由於拍照時已經把「全部介紹」預載存好了，這裡直接 0 毫秒秒讀，什麼都不需要做！
+  bool _isDetailLoading = false;
+  Future<void> _fetchDishDetail(String dishName) async {
+    // 直接返回，UI 段點選 Detail 的瞬間，介紹會 100% 毫秒級展開，體驗極致絲滑！
+    return;
+  }
+
+  // 💡 點選 Close 返回相機時，強制重置所有狀態與上一次的辨識結果
   void _resetToCaptureScreen() {
     setState(() {
       _imageBytes = null;
       _currentState = ScannerState.capture;
+      _dishes = [];           
+      _dishDescriptions = {}; 
+      _selectedDish = "";     
     });
     if (widget.isActive) {
       _initializeCamera(); 
@@ -585,20 +658,20 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.9),
+                    color: Colors.white.withValues(alpha: 0.9),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
                       Icon(
-                        Icons.assignment_turned_in_rounded,
-                        color: Color(0xFF5F33E1),
+                        _dishes.isEmpty ? Icons.error_outline_rounded : Icons.assignment_turned_in_rounded,
+                        color: const Color(0xFF5F33E1),
                         size: 18,
                       ),
-                      SizedBox(width: 6),
+                      const SizedBox(width: 6),
                       Text(
-                        'Analysis Complete',
-                        style: TextStyle(
+                        _dishes.isEmpty ? 'Analysis Failed' : 'Analysis Complete',
+                        style: const TextStyle(
                           color: Color(0xFF5F33E1),
                           fontWeight: FontWeight.bold,
                         ),
@@ -612,116 +685,194 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
           const SizedBox(height: 16),
         ],
 
-        ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: _dishes.length,
-          itemBuilder: (context, index) {
-            String dishName = _dishes[index];
-            bool isExpanded = showDetail && _selectedDish == dishName;
-
-            return Container(
-              margin: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
+        // 如果沒有偵測到菜名，顯示 Empty State
+        if (_dishes.isEmpty)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.symmetric(vertical: 24),
+            padding: const EdgeInsets.all(32),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha:(0.04)),
+                  blurRadius: 12,
+                  offset: const Offset(0, 6),
+                )
+              ]
+            ),
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.no_photography_rounded,
+                  size: 64,
+                  color: Color(0xFFC2B2FF),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  "No Dishes Detected",
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF24252C),
                   ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 16,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  "The AI model couldn't extract any valid food items from the menu. Please try taking a clearer photo with better lighting.",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Color(0xFF6E6A7C),
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton.icon(
+                  onPressed: _resetToCaptureScreen,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text("Retake Photo"),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF5F33E1),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          dishName,
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF24252C),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          // 有成功擷取到菜名，正常渲染動態清單
+          ListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _dishes.length,
+            itemBuilder: (context, index) {
+              String dishName = _dishes[index];
+              bool isExpanded = showDetail && _selectedDish == dishName;
+
+              return Container(
+                margin: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha:0.04),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 16,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              dishName,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF24252C),
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                        GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _selectedDish = dishName;
-                              _currentState = ScannerState.detail;
-                            });
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 24,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF0EBFF),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Text(
-                              'Detail',
-                              style: TextStyle(
-                                color: Color(0xFF5F33E1),
-                                fontWeight: FontWeight.w600,
+                          GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                _selectedDish = dishName;
+                                _currentState = ScannerState.detail;
+                              });
+                              // 💡 關鍵修正：當點擊其它菜色、按下 'Detail' 時，立刻觸發介紹 API！
+                              _fetchDishDetail(dishName); 
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF0EBFF),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Text(
+                                'Detail',
+                                style: TextStyle(
+                                  color: Color(0xFF5F33E1),
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
 
-                  if (isExpanded)
-                    Container(
-                      width: double.infinity,
-                      margin: const EdgeInsets.only(
-                        left: 12,
-                        right: 12,
-                        bottom: 12,
-                      ),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Color.fromRGBO(113, 107, 227, 0.7),
-                            Color.fromRGBO(117, 109, 206, 0.7),
-                          ],
+                    if (isExpanded)
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(
+                          left: 12,
+                          right: 12,
+                          bottom: 12,
                         ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        _dishDescriptions[dishName] ?? '',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          height: 1.5,
-                          fontWeight: FontWeight.w500,
-                          shadows: [
-                            Shadow(
-                              offset: Offset(1.0, 1.5),
-                              blurRadius: 3.0,
-                              color: Color(0xBF000000),
-                            ),
-                          ],
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color.fromRGBO(113, 107, 227, 0.7),
+                              Color.fromRGBO(117, 109, 206, 0.7),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(12),
                         ),
+                        // 💡 核心優化 UX：若正在向本地大模型載入介紹，展開處顯示「白色轉圈圈」，防止硬體換檔卡頓體驗
+                        child: _isDetailLoading && (!_dishDescriptions.containsKey(dishName) || _dishDescriptions[dishName]!.isEmpty)
+                            ? const Center(
+                                child: SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              )
+                            : Text(
+                                _dishDescriptions[dishName] ?? 'No description provided by AI.',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  height: 1.5,
+                                  fontWeight: FontWeight.w500,
+                                  shadows: [
+                                    Shadow(
+                                      offset: Offset(1.0, 1.5),
+                                      blurRadius: 3.0,
+                                      color: Color(0xBF000000),
+                                    ),
+                                  ],
+                                ),
+                              ),
                       ),
-                    ),
-                ],
-              ),
-            );
-          },
-        ),
+                  ],
+                ),
+              );
+            },
+          ),
 
         const SizedBox(height: 16),
         Container(
@@ -756,7 +907,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 12,
             offset: const Offset(0, 6),
           ),

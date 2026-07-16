@@ -19,7 +19,7 @@ dependencies {
   implementation("com.google.firebase:firebase-analytics")
 
   implementation("com.google.mlkit:text-recognition-chinese:16.0.0")
-
+  implementation("androidx.concurrent:concurrent-futures:1.1.0")
   // Add the dependencies for any other desired Firebase products
   // https://firebase.google.com/docs/android/setup#available-libraries
 }
