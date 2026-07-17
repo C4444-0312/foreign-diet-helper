@@ -5,15 +5,20 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/auth_service.dart';
+import '../services/preference_service.dart';
 import 'start_screen.dart';
 import 'set_country_screen.dart';
 import 'set_language_screen.dart';
 import 'custom_bottom_dock.dart'; // 引入共用導覽列
-
-// 完美引入三個獨立功能分頁，讓導覽列能切換至對應畫面
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'set_ingredient_preference_screen.dart';
 import 'ai_food_adviser_screen.dart';
 import 'menu_scanner_screen.dart';
 import 'restaurant_map_screen.dart';
+
+// 💡 用於控制目前下方清單要顯示 favorite 還是 hated
+  String _activePreferenceView = 'favorite'; 
+  final PreferenceService _preferenceService = PreferenceService();
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -203,139 +208,314 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==========================================
-  // 👤 Index 3: Profile Home 頁面
+// ==========================================
+  // 👤 Index 3: Profile Home 頁面 (完全正規化對照版)
   // ==========================================
   Widget _buildProfileHome() {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final AuthService authService = AuthService();
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // HEADER: Google 頭像名稱區
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: const Color(0xFF5F33E1),
-                backgroundImage: currentUser?.photoURL != null ? NetworkImage(currentUser!.photoURL!) : null,
-                child: currentUser?.photoURL == null ? const Icon(Icons.person, color: Colors.white, size: 26) : null,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _t('hello'),
-                      style: const TextStyle(fontSize: 15, color: Colors.black54, fontWeight: FontWeight.w500),
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            currentUser?.displayName ?? 'Livia Vaccaro',
-                            style: const TextStyle(fontSize: 22, color: Colors.black87, fontWeight: FontWeight.bold),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.logout, color: Color(0xFF5F33E1)),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: () async {
-                            await authService.signOut();
-                            if (context.mounted) {
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(builder: (context) => const StartScreen()),
-                              );
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+    if (currentUser == null) {
+      return const Center(child: Text("Please Login"));
+    }
 
-          const SizedBox(height: 24),
+    // 🌟 第一層：先一鍵抓取食材大總表，在記憶體中建立高速對照字典
+    return FutureBuilder<QuerySnapshot>(
+      future: FirebaseFirestore.instance.collection('ingredient').get(),
+      builder: (context, ingSnapshot) {
+        if (!ingSnapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
 
-          // COUNTRY 國家
-          _buildInfoRow(
-            _t('country'),
-            _currentCountry,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => SetCountryScreen(selectedCountry: _currentCountry),
-                ),
-              ).then((result) {
-                if (result != null && result is Map<String, dynamic>) {
-                  setState(() {
-                    if (result['country'] != null) _currentCountry = result['country'];
-                    if (result['switchTab'] != null) _selectedIndex = result['switchTab'];
-                  });
-                }
-              });
+        // 把食材 doc 轉換為 Map<ingredient_id, Map<欄位, 資料>>
+        final Map<String, Map<String, dynamic>> ingredientLookup = {
+          for (var doc in ingSnapshot.data!.docs)
+            doc.id: doc.data() as Map<String, dynamic>
+        };
+
+        // 🌟 第二層：即時監聽獨立的 'user_preference' 資料表
+        return StreamBuilder<List<Map<String, dynamic>>>(
+          stream: _preferenceService.streamUserPreferences(currentUser.uid),
+          builder: (context, prefSnapshot) {
+            final List<Map<String, dynamic>> allPrefs = prefSnapshot.data ?? [];
+
+            // 分流
+            final favPrefs = allPrefs.where((p) => p['preference_type'] == 'favorite').toList();
+            final hatedPrefs = allPrefs.where((p) => p['preference_type'] == 'hated').toList();
+
+            final activePrefs = _activePreferenceView == 'favorite' ? favPrefs : hatedPrefs;
+
+            // 🌟 核心魔法：動態將 ID 對照組員要的獨立總表，拼湊出包含名稱的 List，完美銜接妳原有的 UI
+            final List<Map<String, dynamic>> displayList = [];
+            for (var pref in activePrefs) {
+              final String ingId = pref['ingredient_id'] ?? '';
+              if (ingredientLookup.containsKey(ingId)) {
+                final ingData = ingredientLookup[ingId]!;
+                displayList.add({
+                  'ingredient_id': ingId,
+                  'name_zh': ingData['name_zh'],
+                  'name_en': ingData['name_en'],
+                  'preference_type': pref['preference_type'],
+                });
+              }
             }
-          ),
-          const SizedBox(height: 14),
 
-          // LANGUAGE 語言
-          _buildInfoRow(
-            _t('language'),
-            _currentLanguage,
-            onTap: _showLanguagePicker,
-          ),
-          const SizedBox(height: 28),
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // HEADER: Google 頭像名稱區
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 26,
+                        backgroundColor: const Color(0xFF5F33E1),
+                        backgroundImage: currentUser.photoURL != null ? NetworkImage(currentUser.photoURL!) : null,
+                        child: currentUser.photoURL == null ? const Icon(Icons.person, color: Colors.white, size: 26) : null,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _t('hello'),
+                              style: const TextStyle(fontSize: 15, color: Colors.black54, fontWeight: FontWeight.w500),
+                            ),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    currentUser.displayName ?? 'User',
+                                    style: const TextStyle(fontSize: 22, color: Colors.black87, fontWeight: FontWeight.bold),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.logout, color: Color(0xFF5F33E1)),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  onPressed: () async {
+                                    await authService.signOut();
+                                    if (context.mounted) {
+                                      Navigator.pushReplacement(
+                                        context,
+                                        MaterialPageRoute(builder: (context) => const StartScreen()),
+                                      );
+                                    }
+                                  },
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
 
-          // EATING PREFERENCES
-          Text(
-            _t('eating_pref'),
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.black),
-          ),
-          const SizedBox(height: 16),
+                  const SizedBox(height: 24),
 
-          Row(
-            children: [
-              _buildPreferenceCard('7', _t('favorite'), const Color(0xFF86F3C4), const Color(0xFF0D7752)),
-              const SizedBox(width: 16),
-              _buildPreferenceCard('5', _t('hated'), const Color(0xFFFDE2DC), const Color(0xFFD33925)),
-            ],
-          ),
+                  // COUNTRY 國家
+                  _buildInfoRow(
+                    _t('country'),
+                    _currentCountry,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => SetCountryScreen(selectedCountry: _currentCountry),
+                        ),
+                      ).then((result) {
+                        if (result != null && result is Map<String, dynamic>) {
+                          setState(() {
+                            if (result['country'] != null) _currentCountry = result['country'];
+                            if (result['switchTab'] != null) _selectedIndex = result['switchTab'];
+                          });
+                        }
+                      });
+                    }
+                  ),
+                  const SizedBox(height: 14),
 
-          const SizedBox(height: 28),
+                  // LANGUAGE 語言
+                  _buildInfoRow(
+                    _t('language'),
+                    _currentLanguage,
+                    onTap: _showLanguagePicker,
+                  ),
+                  const SizedBox(height: 28),
 
-          // 食材名單標題
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                _t('fav_ingredients'),
-                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.black),
+                  // EATING PREFERENCES
+                  Text(
+                    _t('eating_pref'),
+                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.black),
+                  ),
+                  const SizedBox(height: 16),
+
+                  Row(
+                    children: [
+                      _buildPreferenceCard(
+                        favPrefs.length.toString(), 
+                        _t('favorite'), 
+                        const Color(0xFF86F3C4), 
+                        const Color(0xFF0D7752),
+                        isActive: _activePreferenceView == 'favorite',
+                        onTap: () => setState(() => _activePreferenceView = 'favorite'),
+                      ),
+                      const SizedBox(width: 16),
+                      _buildPreferenceCard(
+                        hatedPrefs.length.toString(), 
+                        _t('hated'), 
+                        const Color(0xFFFDE2DC), 
+                        const Color(0xFFD33925),
+                        isActive: _activePreferenceView == 'hated',
+                        onTap: () => setState(() => _activePreferenceView = 'hated'),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 28),
+
+                  // 食材名單動態標題
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _activePreferenceView == 'favorite' ? _t('fav_ingredients') : _t('hated_ingredients'),
+                        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.black),
+                      ),
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => SetIngredientPreferenceScreen(
+                                preferenceType: _activePreferenceView,
+                                currentLanguage: _currentLanguage,
+                              ),
+                            ),
+                          );
+                        },
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: _activePreferenceView == 'favorite' 
+                                ? const Color.fromRGBO(30, 158, 113, 1)
+                                : const Color(0xFFD33925), 
+                            shape: BoxShape.circle
+                          ),
+                          padding: const EdgeInsets.all(3),
+                          child: const Icon(Icons.add, color: Colors.white, size: 20),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 直接丟入組裝好的資料，防爆縮小機制完全保留！
+                  _buildIngredientsContainer(displayList),
+                ],
               ),
-              Container(
-                decoration: const BoxDecoration(color: Color.fromRGBO(30, 158, 113, 1), shape: BoxShape.circle),
-                padding: const EdgeInsets.all(3),
-                child: const Icon(Icons.add, color: Colors.white, size: 20),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          _buildIngredientsContainer([
-            'Pork', 'Noodle', 'Tomato', 'Egg', 'Beef', 'Pepper', 'Sausage'
-          ]),
-        ],
-      ), 
+            );
+          },
+        );
+      },
     ); 
+  }
+
+  // 擴充：加入點擊效果與當前選取外觀樣式
+  Widget _buildPreferenceCard(String count, String label, Color bgColor, Color textColor, {required bool isActive, required VoidCallback onTap}) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 20),
+          decoration: BoxDecoration(
+            color: bgColor, 
+            borderRadius: BorderRadius.circular(24),
+            border: isActive ? Border.all(color: textColor, width: 2.5) : null, // 點取高亮框
+          ),
+          child: Column(
+            children: [
+              Text(count, style: TextStyle(fontSize: 38, fontWeight: FontWeight.bold, color: textColor)),
+              const SizedBox(height: 2),
+              Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.black87)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // 修改：支援傳入來自 Firestore 的反正規化食材物件
+// 💡 將原本的 List<String> items 改為 List<Map<String, dynamic>> items
+Widget _buildIngredientsContainer(List<Map<String, dynamic>> items) {
+    if (items.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: const Center(
+          child: Text(
+            "No items set yet.", 
+            style: TextStyle(color: Colors.black45, fontWeight: FontWeight.w500)
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _activePreferenceView == 'favorite'
+            ? const Color.fromRGBO(226, 246, 232, 1).withValues(alpha: 0.6)
+            : const Color(0xFFFEECE9).withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        children: items.map((item) {
+          // 💡 智慧語系決策：如果使用者當前介面是中文，就秀 name_zh，否則一律秀 name_en
+          final String displayName = _currentLanguage == 'Traditional Chinese' 
+              ? (item['name_zh'] ?? item['name_en'] ?? '')
+              : (item['name_en'] ?? item['name_zh'] ?? '');
+
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+            child: Row(
+              children: [
+                Container(
+                  width: 32, height: 32,
+                  decoration: BoxDecoration(
+                    color: _activePreferenceView == 'favorite'
+                        ? const Color.fromRGBO(70, 198, 149, 1)
+                        : const Color(0xFFFC8383),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                
+                // 🌟 核心修正：在這裡加上了 Expanded 與 FittedBox 護航！
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,       // 空間不夠時，字體會自動等比例縮小
+                    alignment: Alignment.centerLeft, // 確保縮小時依然靠左對齊，不會飄到中間
+                    child: Text(
+                      displayName, 
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black87),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
   }
 
   Widget _buildInfoRow(String title, String value, {required VoidCallback onTap}) {
@@ -364,54 +544,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildPreferenceCard(String count, String label, Color bgColor, Color textColor) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 20),
-        decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(24)),
-        child: Column(
-          children: [
-            Text(count, style: TextStyle(fontSize: 38, fontWeight: FontWeight.bold, color: textColor)),
-            const SizedBox(height: 2),
-            Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.black87)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildIngredientsContainer(List<String> items) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color.fromRGBO(226, 246, 232, 1).withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        children: items.map((name) {
-          return Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-            child: Row(
-              children: [
-                Container(
-                  width: 32, height: 32,
-                  decoration: BoxDecoration(
-                    color: const Color.fromRGBO(70, 198, 149, 1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black87)),
-              ],
-            ),
-          );
-        }).toList(),
       ),
     );
   }

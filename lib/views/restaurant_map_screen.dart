@@ -1,9 +1,11 @@
+import 'dart:convert'; // 🌟 引入 JSON 解析
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:geolocator/geolocator.dart'; // 引入 GPS 定位套件
+import 'package:shared_preferences/shared_preferences.dart'; // 🌟 引入 SharedPreferences 讀取語言偏好
 
 class RestaurantMapScreen extends StatefulWidget {
   const RestaurantMapScreen({super.key});
@@ -31,6 +33,10 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
   // 當前被點擊的店家詳細資訊
   Map<String, dynamic>? _selectedRestaurant;
 
+  // 🌟 多國語系對照變數
+  String _currentLanguage = 'English';
+  Map<String, dynamic> _localizedStrings = {};
+
   // 國家清單對照表
   final List<Map<String, String>> _countryList = [
     {'code': 'All', 'name': 'All', 'flag': '🌐'},
@@ -47,8 +53,31 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
   @override
   void initState() {
     super.initState();
+    _loadTranslations(); // 🌟 初始化時載入字典檔
     _fetchRestaurantsData();
     _locateUser(moveToPosition: false); // 初始化時背景拿定位，先不搬移視角
+  }
+
+  // 🌟 載入 assets/lang/translations.json 字典檔
+  Future<void> _loadTranslations() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _currentLanguage = prefs.getString('user_language') ?? 'English';
+      final String jsonContent = await DefaultAssetBundle.of(context).loadString('assets/lang/translations.json');
+      final Map<String, dynamic> totalMap = json.decode(jsonContent);
+      if (totalMap.containsKey(_currentLanguage)) {
+        setState(() {
+          _localizedStrings = totalMap[_currentLanguage];
+        });
+      }
+    } catch (e) {
+      debugPrint("❌ 載入地圖語系失敗: $e");
+    }
+  }
+
+  // 🌟 簡潔防爆翻譯語法糖
+  String _t(String key) {
+    return _localizedStrings[key] ?? key;
   }
 
   // 一次性獲取 Firebase 資料並快取
@@ -237,51 +266,35 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
             )
           : Stack(
               children: [
-                // ----------------------------------------------------
-                // 🗺️ 1. 底層防禦型隔離地圖 (精準硬鎖定台灣全島邊界版)
-                // ----------------------------------------------------
+                // 🗺️ 1. 底層地圖
                 Positioned.fill(
                   child: MediaQuery(
-                    data: MediaQuery.of(
-                      context,
-                    ).copyWith(viewInsets: EdgeInsets.zero),
+                    data: MediaQuery.of(context).copyWith(viewInsets: EdgeInsets.zero),
                     child: FlutterMap(
                       mapController: _mapController,
                       options: MapOptions(
-                        // 💡 預設聚焦在你的專案核心點 (台南歸仁)
                         initialCenter: const LatLng(22.9110, 120.2700),
                         initialZoom: 14.0,
-                        // 🌟 【修改重點 1】：限制最小縮放大小為 7.5（剛好完整看見台灣本島的大小）
-                        // 這樣可以砍掉 99% 的全球無效圖資運算，再怎麼瘋狂縮小也絕對不會變白！
                         minZoom: 7.5,
                         maxZoom: 18.0,
                         interactionOptions: const InteractionOptions(
-                          flags:
-                              InteractiveFlag.all &
-                              ~InteractiveFlag.rotate, // 關閉旋轉，提升防崩潰率
+                          flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                         ),
-                        // 🌟 【修改重點 2】：將邊界硬鎖定在「台灣經緯度範圍內」
-                        // 使用者用手指滑到邊界時會被卡住，絕對滑不出台灣海域！
                         cameraConstraint: CameraConstraint.contain(
                           bounds: LatLngBounds(
-                            const LatLng(21.5, 119.0), // 西南邊界 (含澎湖外海)
-                            const LatLng(26.0, 123.0), // 東北邊界 (含釣魚台外海)
+                            const LatLng(21.5, 119.0),
+                            const LatLng(26.0, 123.0),
                           ),
                         ),
                       ),
                       children: [
-                        // 🟢 請將 TileLayer 改成這樣：
                         TileLayer(
-                          urlTemplate:
-                              'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+                          urlTemplate: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
                           subdomains: const ['a', 'b', 'c', 'd'],
-
-                          // 💡 保留下面這兩個設定就好，它們已經能完美解決快速縮放當機與白屏的問題！
                           keepBuffer: 6,
-                          tileUpdateTransformer:
-                              TileUpdateTransformers.debounce(
-                                const Duration(milliseconds: 100),
-                              ),
+                          tileUpdateTransformer: TileUpdateTransformers.debounce(
+                            const Duration(milliseconds: 100),
+                          ),
                         ),
                         MarkerLayer(markers: _mapMarkers),
                       ],
@@ -289,9 +302,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                   ),
                 ),
 
-                // ----------------------------------------------------
                 // 🔍 2. 頂部店家名稱搜尋列
-                // ----------------------------------------------------
                 Positioned(
                   top: 50,
                   left: 16,
@@ -323,9 +334,10 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                               _searchQuery = value;
                               _updateFilterAndMarkers();
                             },
-                            decoration: const InputDecoration(
-                              hintText: 'Find a Restaurant...',
-                              hintStyle: TextStyle(
+                            decoration: InputDecoration(
+                              // 🌟 核心修正：動態語系提示字
+                              hintText: _t('find_restaurant_hint'),
+                              hintStyle: const TextStyle(
                                 color: Color(0xFFA9A9A9),
                                 fontSize: 14.5,
                               ),
@@ -356,9 +368,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                   ),
                 ),
 
-                // ----------------------------------------------------
-                // 📋 3. 搜尋結果浮動滑動列表 (可滑動)
-                // ----------------------------------------------------
+                // 📋 3. 搜尋結果浮動列表
                 if (_searchQuery.isNotEmpty)
                   Positioned(
                     top: 102,
@@ -382,11 +392,12 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                         ],
                       ),
                       child: _filteredRestaurants.isEmpty
-                          ? const Padding(
-                              padding: EdgeInsets.all(16.0),
+                          ? Padding(
+                              padding: const EdgeInsets.all(16.0),
                               child: Text(
-                                '找不到相關餐廳 😢',
-                                style: TextStyle(
+                                // 🌟 核心修正：找不到餐廳動態多國語系
+                                _t('no_restaurant_found'),
+                                style: const TextStyle(
                                   color: Colors.grey,
                                   fontSize: 14,
                                 ),
@@ -442,9 +453,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                     ),
                   ),
 
-                // ----------------------------------------------------
-                // 🟣 4. 紫色國家篩選按鈕 (Country Filter)
-                // ----------------------------------------------------
+                // 🟣 4. 國家篩選按鈕 (Country Filter)
                 if (_searchQuery.isEmpty)
                   Positioned(
                     top: 110,
@@ -489,9 +498,10 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            const Text(
-                              'Country Filter',
-                              style: TextStyle(
+                            Text(
+                              // 🌟 核心修正：國家篩選按鈕動態多國語系
+                              _t('country_filter'),
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w500,
                                 fontSize: 15,
@@ -511,9 +521,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                     ),
                   ),
 
-                // ----------------------------------------------------
                 // 📋 5. 展開的國家下拉選單
-                // ----------------------------------------------------
                 if (_isFilterOpen && _searchQuery.isEmpty)
                   Positioned(
                     top: 155,
@@ -588,9 +596,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                     ),
                   ),
 
-                // ----------------------------------------------------
                 // 🏪 6. 店家詳細資訊彈出卡片 (Popup Card)
-                // ----------------------------------------------------
                 if (_selectedRestaurant != null && !isKeyboardOpen)
                   Positioned(
                     bottom: 24,
@@ -647,7 +653,8 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '📍 地址: ${_selectedRestaurant!['address']}',
+                            // 🌟 核心修正：地址動態多國語系
+                            '📍 ${_t('address_label')}: ${_selectedRestaurant!['address']}',
                             style: const TextStyle(
                               fontSize: 13,
                               color: Color(0xFF6B7280),
@@ -666,9 +673,10 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                                 ),
                               ),
                               icon: const Icon(Icons.map_outlined, size: 18),
-                              label: const Text(
-                                '使用 Google Map 導航',
-                                style: TextStyle(fontWeight: FontWeight.bold),
+                              label: Text(
+                                // 🌟 核心修正：導航按鈕動態多國語系
+                                _t('google_map_navigate'),
+                                style: const TextStyle(fontWeight: FontWeight.bold),
                               ),
                               onPressed: () => _openGoogleMap(
                                 _selectedRestaurant!['lat'],
@@ -681,9 +689,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                     ),
                   ),
 
-                // ----------------------------------------------------
-                // 🧭 7. 定位羅盤按鈕 (點擊定位到當前真實 GPS 位置)
-                // ----------------------------------------------------
+                // 🧭 7. 定位羅盤按鈕
                 if (_selectedRestaurant == null &&
                     _searchQuery.isEmpty &&
                     !isKeyboardOpen)
