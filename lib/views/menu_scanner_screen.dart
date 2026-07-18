@@ -3,36 +3,33 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // 🌟 引入資料庫套件
+import 'package:cloud_firestore/cloud_firestore.dart'; 
 import 'package:shared_preferences/shared_preferences.dart'; 
 import 'package:http/http.dart' as http; 
-import 'ai_food_adviser_screen.dart'; 
-enum ScannerState {
-  capture, 
-  confirm, 
-  ocrResult, 
-  detail, 
-}
+
+enum ScannerState { capture, confirm, ocrResult, detail }
 
 class MenuScannerScreen extends StatefulWidget {
   final bool isActive; 
+  // 🌟 核心新增：回傳掃描資料並通知 HomeScreen 切換分頁的回調函式
+  final Function(List<String>, Map<String, bool>, Map<String, List<dynamic>>)? onAskAI;
+
   static const String geminiApiKey = String.fromEnvironment(
     'GEMINI_API_KEY', 
     defaultValue: '', 
   );
+  
   const MenuScannerScreen({
     super.key,
     this.isActive = true, 
+    this.onAskAI,
   });
 
   @override
   State<MenuScannerScreen> createState() => _MenuScannerScreenState();
 }
 
-class _MenuScannerScreenState extends State<MenuScannerScreen>
-    with WidgetsBindingObserver {
-
-  // 🌟 新增一個變數，用來存放從 Firestore 撈到的真實食材陣列
+class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindingObserver {
   Map<String, List<dynamic>> _databaseDishIngredients = {};
   ScannerState _currentState = ScannerState.capture;
   Uint8List? _imageBytes;
@@ -51,22 +48,20 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
   List<String> _dishes = [];
   Map<String, String> _dishDescriptions = {};
 
-  // 🌟 智慧語系與資料庫比對核心變數
   String _currentLanguage = 'English';
   Map<String, dynamic> _localizedStrings = {};
-  Map<String, bool> _dishInDatabase = {}; // 記錄每道菜在 Firestore 是否存在
+  Map<String, bool> _dishInDatabase = {}; 
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _loadTranslations(); // 🌟 初始化時載入字典檔
+    _loadTranslations(); 
     if (widget.isActive && _currentState == ScannerState.capture) {
       _initializeCamera();
     }
   }
 
-  // 🌟 動態載入 assets/lang/translations.json 字典檔
   Future<void> _loadTranslations() async {
     final prefs = await SharedPreferences.getInstance();
     _currentLanguage = prefs.getString('user_language') ?? 'English';
@@ -74,16 +69,13 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
       final String jsonContent = await DefaultAssetBundle.of(context).loadString('assets/lang/translations.json');
       final Map<String, dynamic> totalMap = json.decode(jsonContent);
       if (totalMap.containsKey(_currentLanguage)) {
-        setState(() {
-          _localizedStrings = totalMap[_currentLanguage];
-        });
+        setState(() { _localizedStrings = totalMap[_currentLanguage]; });
       }
     } catch (e) {
       debugPrint("❌ 載入掃描頁翻譯失敗: $e");
     }
   }
 
-  // 🌟 簡潔防爆翻譯語法糖
   String _t(String key) {
     return _localizedStrings[key] ?? key;
   }
@@ -93,24 +85,19 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     super.didUpdateWidget(oldWidget);
     if (widget.isActive != oldWidget.isActive) {
       if (widget.isActive) {
-        if (_currentState == ScannerState.capture) {
-          _initializeCamera();
-        }
+        if (_currentState == ScannerState.capture) _initializeCamera();
       } else {
         _deinitializeCamera();
       }
     }
   }
 
-  // 啟動相機
   Future<void> _initializeCamera() async {
     if (!widget.isActive) return;
     if (_isCameraInitializing) return;
     if (_cameraController != null && _cameraController!.value.isInitialized) return;
 
-    setState(() {
-      _isCameraInitializing = true;
-    });
+    setState(() { _isCameraInitializing = true; });
 
     try {
       _cameras = await availableCameras();
@@ -121,56 +108,40 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
         }
 
         final controller = CameraController(
-          _cameras![0],
-          ResolutionPreset.high, 
-          imageFormatGroup: ImageFormatGroup.jpeg,
-          enableAudio: false,
+          _cameras![0], ResolutionPreset.high, 
+          imageFormatGroup: ImageFormatGroup.jpeg, enableAudio: false,
         );
 
         _cameraController = controller;
         await controller.initialize();
 
         if (!mounted || !widget.isActive || _currentState != ScannerState.capture) {
-          await controller.dispose();
-          _cameraController = null;
+          await controller.dispose(); _cameraController = null;
           setState(() { _isCameraInitializing = false; });
           return;
         }
 
         try {
-          await controller.setFlashMode(FlashMode.off);
-          _isFlashOn = false;
-          _supportFlash = true;
-        } catch (_) {
-          _supportFlash = false;
-        }
+          await controller.setFlashMode(FlashMode.off); _isFlashOn = false; _supportFlash = true;
+        } catch (_) { _supportFlash = false; }
 
-        setState(() {
-          _isCameraInitialized = true;
-        });
+        setState(() { _isCameraInitialized = true; });
       }
     } catch (e) {
       debugPrint("初始化相機失敗: $e");
     } finally {
-      if (mounted) {
-        setState(() { _isCameraInitializing = false; });
-      }
+      if (mounted) setState(() { _isCameraInitializing = false; });
     }
   }
 
-  // 完全關閉相機
   Future<void> _deinitializeCamera() async {
     if (_cameraController != null) {
-      final controller = _cameraController;
-      _cameraController = null; 
-      if (mounted) {
-        setState(() { _isCameraInitialized = false; });
-      }
+      final controller = _cameraController; _cameraController = null; 
+      if (mounted) setState(() { _isCameraInitialized = false; });
       await controller!.dispose();
     }
   }
 
-  // 控制閃光燈
   Future<void> _toggleFlash() async {
     if (_cameraController == null || !_cameraController!.value.isInitialized || !_supportFlash) return;
     try {
@@ -180,9 +151,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
         await _cameraController!.setFlashMode(FlashMode.torch);
       }
       setState(() { _isFlashOn = !_isFlashOn; });
-    } catch (e) {
-      debugPrint("控制閃光燈錯誤: $e");
-    }
+    } catch (e) { debugPrint("控制閃光燈錯誤: $e"); }
   }
 
   @override
@@ -197,13 +166,10 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     if (state == AppLifecycleState.inactive) {
       _deinitializeCamera();
     } else if (state == AppLifecycleState.resumed) {
-      if (widget.isActive && _currentState == ScannerState.capture) {
-        _initializeCamera();
-      }
+      if (widget.isActive && _currentState == ScannerState.capture) _initializeCamera();
     }
   }
 
-  // 從相簿中選擇照片
   Future<void> _pickFromGallery() async {
     try {
       final XFile? pickedFile = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 90);
@@ -211,17 +177,11 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
         final Uint8List bytes = await pickedFile.readAsBytes();
         await _deinitializeCamera(); 
         if (!mounted) return;
-        setState(() {
-          _imageBytes = bytes;
-          _currentState = ScannerState.confirm;
-        });
+        setState(() { _imageBytes = bytes; _currentState = ScannerState.confirm; });
       }
-    } catch (e) {
-      debugPrint("從相簿讀取照片失敗: $e");
-    }
+    } catch (e) { debugPrint("從相簿讀取照片失敗: $e"); }
   }
 
-  // 從相機拍攝照片
   Future<void> _takePicture() async {
     if (_cameraController == null || !_cameraController!.value.isInitialized || _cameraController!.value.isTakingPicture) return;
     try {
@@ -229,24 +189,13 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
       final Uint8List bytes = await picture.readAsBytes();
       await _deinitializeCamera(); 
       if (!mounted) return;
-      setState(() {
-        _imageBytes = bytes;
-        _currentState = ScannerState.confirm;
-      });
-    } catch (e) {
-      debugPrint("拍攝照片失敗: $e");
-    }
+      setState(() { _imageBytes = bytes; _currentState = ScannerState.confirm; });
+    } catch (e) { debugPrint("拍攝照片失敗: $e"); }
   }
 
-
-
-// ==================== 【第一階段】Gemini 辨識 ＋ Firestore 實體比對 ====================
   Future<void> _performOCR() async {
     if (_imageBytes == null) return;
-
-    setState(() {
-      _isOcrLoading = true;
-    });
+    setState(() { _isOcrLoading = true; });
 
     try {
       final String base64Image = base64Encode(_imageBytes!);
@@ -307,7 +256,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
         List<String> tempDishes = [];
         Map<String, String> tempDescriptions = {};
         Map<String, bool> tempDbStatus = {};
-        Map<String, List<dynamic>> tempDbIngredients = {}; // 暫存食材陣列
+        Map<String, List<dynamic>> tempDbIngredients = {}; 
 
         for (var item in menuItems) {
           String original = (item['original_name'] ?? '').toString().trim();
@@ -318,7 +267,6 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
             tempDishes.add(original);
             tempDescriptions[original] = "$translated\n\n$desc";
             
-            // 🌟 核心整合：依據你的截圖，改為精準比對欄位 'name_zh'
             try {
               final dishQuery = await FirebaseFirestore.instance
                   .collection('dish')
@@ -327,14 +275,11 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
               
               bool exists = dishQuery.docs.isNotEmpty;
               tempDbStatus[original] = exists;
-              
               if (exists) {
-                // 🌟 核心魔法：如果資料庫有這道菜，順便把它的 ingredients 陣列撈出來存好！
                 final dishData = dishQuery.docs.first.data();
                 tempDbIngredients[original] = dishData['ingredients'] ?? [];
               }
             } catch (dbError) {
-              debugPrint("Firestore 比對異常 ($original): $dbError");
               tempDbStatus[original] = false;
             }
           }
@@ -344,7 +289,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
           _dishes = tempDishes;
           _dishDescriptions = tempDescriptions;
           _dishInDatabase = tempDbStatus; 
-          _databaseDishIngredients = tempDbIngredients; // 寫入記憶體快取
+          _databaseDishIngredients = tempDbIngredients; 
           _selectedDish = ""; 
           _currentState = ScannerState.ocrResult;
         });
@@ -354,24 +299,22 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
     } catch (e) {
       debugPrint("❌ Gemini 視覺分析或資料庫比對異常: $e");
     } finally {
-      if (mounted) {
-        setState(() { _isOcrLoading = false; });
-      }
+      if (mounted) setState(() { _isOcrLoading = false; });
     }
   }
-  // 第二階段優化：預載秒開機制
-  Future<void> _fetchDishDetail(String dishName) async { return; }
+
+  Future<void> _fetchDishDetail(String dishName) async {
+    return;
+  }
+
 
   void _resetToCaptureScreen() {
     setState(() {
       _imageBytes = null;
       _currentState = ScannerState.capture;
-      _dishes = [];           
-      _dishDescriptions = {}; 
-      _dishInDatabase = {};
-      _selectedDish = "";     
+      _dishes = []; _dishDescriptions = {}; _dishInDatabase = {}; _selectedDish = "";     
     });
-    if (widget.isActive) { _initializeCamera(); }
+    if (widget.isActive) _initializeCamera();
   }
 
   @override
@@ -380,13 +323,8 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color.fromRGBO(255, 251, 242, 1),
-              Color.fromRGBO(224, 250, 246, 0.8),
-              Color.fromRGBO(255, 201, 235, 0.5),
-            ],
+            begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            colors: [Color.fromRGBO(255, 251, 242, 1), Color.fromRGBO(224, 250, 246, 0.8), Color.fromRGBO(255, 201, 235, 0.5)],
           ),
         ),
         child: SafeArea(
@@ -409,7 +347,6 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
 
   Widget _buildTopBar() {
     bool isOcrOrDetail = _currentState == ScannerState.ocrResult || _currentState == ScannerState.detail;
-
     return Padding(
       padding: const EdgeInsets.only(left: 16, right: 16, top: 10),
       child: SizedBox(
@@ -419,35 +356,23 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
           children: [
             if (isOcrOrDetail)
               Positioned(
-                left: 0,
-                top: 0,
+                left: 0, top: 0,
                 child: IconButton(
                   icon: const Icon(Icons.reply_rounded, color: Color(0xFF24252C), size: 28),
                   onPressed: () {
                     setState(() {
-                      if (_currentState == ScannerState.detail) {
-                        _currentState = ScannerState.ocrResult;
-                      } else {
-                        _currentState = ScannerState.confirm;
-                      }
+                      _currentState = (_currentState == ScannerState.detail) ? ScannerState.ocrResult : ScannerState.confirm;
                     });
                   },
                 ),
               ),
-            // 🌟 標題多國語系化
             Text(
               _t('menu_scanner_title'),
-              style: const TextStyle(
-                fontFamily: 'Lexend Deca',
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF24252C),
-              ),
+              style: const TextStyle(fontFamily: 'Lexend Deca', fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF24252C)),
             ),
             if (isOcrOrDetail)
               Positioned(
-                right: 0,
-                top: 0,
+                right: 0, top: 0,
                 child: IconButton(
                   icon: const Icon(Icons.close_rounded, color: Color.fromARGB(255, 71, 7, 126), size: 28),
                   onPressed: _resetToCaptureScreen,
@@ -471,10 +396,11 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
   Widget _buildCaptureScreen() {
     return Column(
       children: [
-        const Text(
-          'Point your camera at a Traditional Chinese menu to analyze ingredients automatically.',
+        // 🎯 核心修正 2：將硬編碼文字完全轉化為多國語系工具包
+        Text(
+          _t('camera_guide_text'),
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 14, color: Color(0xFF6E6A7C)),
+          style: const TextStyle(fontSize: 14, color: Color(0xFF6E6A7C)),
         ),
         const SizedBox(height: 30),
         _buildImageContainer(
@@ -484,15 +410,10 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
                   builder: (context, constraints) {
                     final double cameraRatio = _cameraController!.value.aspectRatio;
                     return SizedBox(
-                      width: constraints.maxWidth,
-                      height: constraints.maxHeight,
+                      width: constraints.maxWidth, height: constraints.maxHeight,
                       child: FittedBox(
                         fit: BoxFit.cover, 
-                        child: SizedBox(
-                          width: constraints.maxWidth,
-                          height: constraints.maxWidth * cameraRatio, 
-                          child: CameraPreview(_cameraController!),
-                        ),
+                        child: SizedBox(width: constraints.maxWidth, height: constraints.maxWidth * cameraRatio, child: CameraPreview(_cameraController!)),
                       ),
                     );
                   },
@@ -505,8 +426,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
           children: [
             _buildCircleButton(icon: Icons.image_rounded, color: const Color(0xFF5F33E1), onTap: _pickFromGallery),
             GestureDetector(
-              onTap: _takePicture,
-              behavior: HitTestBehavior.opaque,
+              onTap: _takePicture, behavior: HitTestBehavior.opaque,
               child: Container(
                 width: 84, height: 84,
                 decoration: BoxDecoration(color: const Color(0xFFC2B2FF), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 4)),
@@ -516,11 +436,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
                 ),
               ),
             ),
-            _buildCircleButton(
-              icon: _isFlashOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
-              color: _isFlashOn ? const Color(0xFFFFB300) : const Color(0xFF5F33E1),
-              onTap: _toggleFlash,
-            ),
+            _buildCircleButton(icon: _isFlashOn ? Icons.flash_on_rounded : Icons.flash_off_rounded, color: _isFlashOn ? const Color(0xFFFFB300) : const Color(0xFF5F33E1), onTap: _toggleFlash),
           ],
         ),
       ],
@@ -543,9 +459,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen>
               child: Container(
                 width: 84, height: 84,
                 decoration: const BoxDecoration(color: Color(0xFF8B66FF), shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 4))]),
-                child: _isOcrLoading
-                    ? const Center(child: CircularProgressIndicator(color: Colors.white))
-                    : const Icon(Icons.file_upload_outlined, color: Colors.white, size: 40),
+                child: _isOcrLoading ? const Center(child: CircularProgressIndicator(color: Colors.white)) : const Icon(Icons.file_upload_outlined, color: Colors.white, size: 40),
               ),
             ),
           ],
@@ -569,9 +483,13 @@ Widget _buildOcrResultScreen({required bool showDetail}) {
                   decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.9), borderRadius: BorderRadius.circular(20)),
                   child: Row(
                     children: [
+                      // 🎯 核心修正 1：移除原本的 const，讓狀態狀態能動態翻譯
                       Icon(_dishes.isEmpty ? Icons.error_outline_rounded : Icons.assignment_turned_in_rounded, color: const Color(0xFF5F33E1), size: 18),
                       const SizedBox(width: 6),
-                      Text(_dishes.isEmpty ? 'Analysis Failed' : 'Analysis Complete', style: const TextStyle(color: Color(0xFF5F33E1), fontWeight: FontWeight.bold)),
+                      Text(
+                        _dishes.isEmpty ? _t('analysis_failed') : _t('analysis_complete'), // 🎯 動態翻譯
+                        style: const TextStyle(color: Color(0xFF5F33E1), fontWeight: FontWeight.bold),
+                      ),
                     ],
                   ),
                 ),
@@ -583,22 +501,21 @@ Widget _buildOcrResultScreen({required bool showDetail}) {
 
         if (_dishes.isEmpty)
           Container(
-            width: double.infinity,
-            margin: const EdgeInsets.symmetric(vertical: 24),
-            padding: const EdgeInsets.all(32),
+            width: double.infinity, margin: const EdgeInsets.symmetric(vertical: 24), padding: const EdgeInsets.all(32),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha:(0.04)), blurRadius: 12, offset: const Offset(0, 6))]),
             child: Column(
               children: [
                 const Icon(Icons.no_photography_rounded, size: 64, color: Color(0xFFC2B2FF)),
                 const SizedBox(height: 16),
-                const Text("No Dishes Detected", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF24252C))),
+                // 🎯 核心修正 2：標題動態化 (未偵測到任何菜色)
+                Text(_t('no_dishes_title'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF24252C))),
                 const SizedBox(height: 8),
-                const Text("The AI model couldn't extract any valid food items. Please take a clearer photo.", textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Color(0xFF6E6A7C), height: 1.5)),
+                // 🎯 核心修正 3：描述動態化 (引導重新拍攝菜單)
+                Text(_t('no_dishes_desc'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: Color(0xFF6E6A7C), height: 1.5)),
                 const SizedBox(height: 24),
                 ElevatedButton.icon(
-                  onPressed: _resetToCaptureScreen,
-                  icon: const Icon(Icons.refresh_rounded),
-                  label: const Text("Retake Photo"),
+                  onPressed: _resetToCaptureScreen, icon: const Icon(Icons.refresh_rounded), 
+                  label: Text(_t('retake_photo')), // 🎯 核心修正 4：按鈕文字動態化
                   style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF5F33E1), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                 ),
               ],
@@ -606,13 +523,11 @@ Widget _buildOcrResultScreen({required bool showDetail}) {
           )
         else
           ListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
+            shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
             itemCount: _dishes.length,
             itemBuilder: (context, index) {
               String dishName = _dishes[index];
               bool isExpanded = showDetail && _selectedDish == dishName;
-              // 🌟 檢查這道菜是否不在資料表內
               bool isNotInDb = _dishInDatabase[dishName] == false;
 
               return Container(
@@ -625,7 +540,6 @@ Widget _buildOcrResultScreen({required bool showDetail}) {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          // 🚀 護航排版：防止長菜名＋資料庫無此菜色標籤爆開
                           Expanded(
                             child: Row(
                               children: [
@@ -633,23 +547,14 @@ Widget _buildOcrResultScreen({required bool showDetail}) {
                                   child: Text(
                                     dishName,
                                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF24252C)),
-                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                                // 🌟 如果資料庫沒有這道菜，秀出動態多國語系橘紅 Badge 標示！
                                 if (isNotInDb) ...[
                                   const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFFFF1F0),
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(color: const Color(0xFFFFA39E)),
-                                    ),
-                                    child: Text(
-                                      _t('not_in_db'),
-                                      style: const TextStyle(color: Color(0xFFCF1322), fontSize: 11, fontWeight: FontWeight.bold),
-                                    ),
+                                    decoration: BoxDecoration(color: const Color(0xFFFFF1F0), borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFFFFA39E))),
+                                    child: Text(_t('not_in_db'), style: const TextStyle(color: Color(0xFFCF1322), fontSize: 11, fontWeight: FontWeight.bold)),
                                   ),
                                 ],
                               ],
@@ -658,16 +563,14 @@ Widget _buildOcrResultScreen({required bool showDetail}) {
                           const SizedBox(width: 10),
                           GestureDetector(
                             onTap: () {
-                              setState(() {
-                                _selectedDish = dishName;
-                                _currentState = ScannerState.detail;
-                              });
+                              setState(() { _selectedDish = dishName; _currentState = ScannerState.detail; });
                               _fetchDishDetail(dishName); 
                             },
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                               decoration: BoxDecoration(color: const Color(0xFFF0EBFF), borderRadius: BorderRadius.circular(10)),
-                              child: const Text('Detail', style: TextStyle(color: Color(0xFF5F33E1), fontWeight: FontWeight.w600)),
+                              // 🎯 核心修正 5：Detail 按鈕文字動態化
+                              child: Text(_t('detail_button'), style: const TextStyle(color: Color(0xFF5F33E1), fontWeight: FontWeight.w600)),
                             ),
                           ),
                         ],
@@ -676,17 +579,9 @@ Widget _buildOcrResultScreen({required bool showDetail}) {
 
                     if (isExpanded)
                       Container(
-                        width: double.infinity,
-                        margin: const EdgeInsets.only(left: 12, right: 12, bottom: 12),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.fromRGBO(113, 107, 227, 0.7), Color.fromRGBO(117, 109, 206, 0.7)]),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          _dishDescriptions[dishName] ?? 'No description provided by AI.',
-                          style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.5, fontWeight: FontWeight.w500),
-                        ),
+                        width: double.infinity, margin: const EdgeInsets.only(left: 12, right: 12, bottom: 12), padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.fromRGBO(113, 107, 227, 0.7), Color.fromRGBO(117, 109, 206, 0.7)]), borderRadius: BorderRadius.circular(12)),
+                        child: Text(_dishDescriptions[dishName] ?? 'No description provided by AI.', style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.5, fontWeight: FontWeight.w500)),
                       ),
                   ],
                 ),
@@ -696,33 +591,22 @@ Widget _buildOcrResultScreen({required bool showDetail}) {
 
         const SizedBox(height: 16),
         
-        // 🌟 核心修正：加上了 GestureDetector 進行跨頁打包傳輸導航！
         GestureDetector(
           onTap: () {
             if (_dishes.isEmpty) return;
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => AiFoodAdviserScreen(
-                  scannedDishes: _dishes,
-                  dishInDatabase: _dishInDatabase,
-                  databaseDishIngredients: _databaseDishIngredients,
-                ),
-              ),
-            );
+            if (widget.onAskAI != null) {
+              widget.onAskAI!(
+                _dishes,
+                _dishInDatabase,
+                _databaseDishIngredients,
+              );
+            }
           },
           child: Container(
-            width: double.infinity,
-            height: 56,
-            decoration: BoxDecoration(
-              color: const Color(0xFF5F33E1), 
-              borderRadius: BorderRadius.circular(14),
-            ),
+            width: double.infinity, height: 56,
+            decoration: BoxDecoration(color: const Color(0xFF5F33E1), borderRadius: BorderRadius.circular(14)),
             child: Center(
-              child: Text(
-                _t('ask_ai_button'),
-                style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
-              ),
+              child: Text(_t('ask_ai_button'), style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
             ),
           ),
         ),
@@ -733,8 +617,7 @@ Widget _buildOcrResultScreen({required bool showDetail}) {
 
   Widget _buildImageContainer({required Widget child, double height = 340}) {
     return Container(
-      width: double.infinity,
-      height: height,
+      width: double.infinity, height: height,
       decoration: BoxDecoration(color: const Color(0xFF121212), borderRadius: BorderRadius.circular(24), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, 6))]),
       child: ClipRRect(borderRadius: BorderRadius.circular(24), child: child),
     );
@@ -758,10 +641,7 @@ class SafeBytesImagePreview extends StatelessWidget {
       return const Center(child: Icon(Icons.image_not_supported_rounded, color: Colors.white54, size: 50));
     }
     return Image.memory(
-      imageBytes!,
-      fit: BoxFit.cover,
-      width: double.infinity, height: double.infinity,
-      gaplessPlayback: true,
+      imageBytes!, fit: BoxFit.cover, width: double.infinity, height: double.infinity, gaplessPlayback: true,
       errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_rounded, color: Colors.white54, size: 64)),
     );
   }

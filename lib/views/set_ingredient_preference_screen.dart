@@ -32,12 +32,12 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
   String _currentLanguage = 'English';
   Map<String, dynamic> _localizedStrings = {};
 
-  // 完美對齊後端 Firestore 類別字串
+  // 完美對齊後端 Firestore 類別字串 (這些會直接當作 JSON 對照的 Key)
   final List<String> _categories = [
     'All', 'Seasonings_and_Sauces', 'Seafood', 'Grains_and_Rice', 'Spices',
     'Meat', 'Vegetables', 'Herbs', 'Sweeteners', 'Fruits', 'Mushrooms',
     'Processed_foods', 'Eggs', 'Beans_and_Soy', 'Chinese_herbal_medicine',
-    'Dairy', 'Nuts_and_Seeds', 'Bakery_and_Baking', 'Tea'
+    'Dairy', 'Nuts_and_Seeds', 'Bakery_and_Baking'
   ];
   
   String _selectedCategory = 'All';
@@ -70,8 +70,14 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
     return _localizedStrings[key] ?? key;
   }
 
-  // 自動把後端的底線字串轉換成美觀的 UI 標籤文字
+  // 🎯 核心修正：自動將後端原始字串轉換成對應的多國語系標籤
   String _getCategoryDisplayName(String cat) {
+    // 1. 如果字典檔裡有宣告這個分類的翻譯，直接秒速回傳語系文字
+    if (_localizedStrings.containsKey(cat)) {
+      return _t(cat);
+    }
+
+    // 2. 備用防爆機制：若該語系尚未補上分類翻譯，自動走原本漂亮的英文格式化，確保永不破版！
     if (cat == 'All') return 'All';
     return cat
         .replaceAll('_and_', ' & ')
@@ -241,7 +247,7 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                         final String nameEn = doc['name_en'] ?? '';
                         final bool isChecked = checkedIds.contains(ingId);
 
-                        // 依據目前介面語系動態決定食材卡片顯示中文或英文名稱
+                        // 依據目前介面語系動態決定食材卡片顯示中文 or 英文名稱
                         final String displayListName = _currentLanguage == 'Traditional Chinese' 
                             ? nameZh : nameEn;
 

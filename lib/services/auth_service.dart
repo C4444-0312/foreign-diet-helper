@@ -13,14 +13,13 @@ class AuthService {
   // 監聽使用者登入狀態
   Stream<User?> get user => _auth.authStateChanges();
 
-  // 初始化 GoogleSignIn
+// 初始化 GoogleSignIn (手機原生自動讀取版)
   static bool _initialized = false;
   Future<void> initializeGoogleSignIn() async {
     if (_initialized) return;
-    await _googleSignIn.initialize(
-      clientId:
-          '410866759327-urmgqd6qt976rqdip93e4rrmog0h4uav.apps.googleusercontent.com',
-    );
+    
+    // 🎯 只要不傳入 clientId，Android/iOS 就會自動去讀取 google-services 的設定檔！
+    await _googleSignIn.initialize(); 
 
     _initialized = true;
   }
