@@ -15,7 +15,8 @@ class RestaurantMapScreen extends StatefulWidget {
   State<RestaurantMapScreen> createState() => _RestaurantMapScreenState();
 }
 
-class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
+class _RestaurantMapScreenState extends State<RestaurantMapScreen>
+    with TickerProviderStateMixin {
   final MapController _mapController = MapController();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final TextEditingController _searchController = TextEditingController();
@@ -135,7 +136,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
 
     final List<Marker> tempMarkers = [];
 
-    // 1. 若有使用者即時定位，加上使用者定位 Marker
+    // 1. 若有使用者即時定位，加上使用者定位 Marker (設定 rotate: true 保持正立)
     if (_currentPosition != null) {
       tempMarkers.add(
         Marker(
@@ -143,6 +144,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
           width: 32,
           height: 32,
           alignment: Alignment.center,
+          rotate: true,
           child: Container(
             decoration: BoxDecoration(
               color: const Color(0xFF5F33E1).withValues(alpha: 0.2),
@@ -168,7 +170,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
       );
     }
 
-    // 2. 加入所有餐廳地圖標記 (當前被選取的餐廳加上醒目特殊視覺效果)
+    // 2. 加入所有餐廳地圖標記 (設定 rotate: true 確保旋轉地圖時國旗保持正立)
     for (var shop in tempList) {
       final bool isSelected =
           _selectedRestaurant != null &&
@@ -180,6 +182,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
           width: 45,
           height: 44,
           alignment: Alignment.center,
+          rotate: true,
           child: GestureDetector(
             onTap: () => _onMarkerTapped(shop),
             child: AnimatedContainer(
@@ -225,13 +228,55 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
     });
   }
 
+  // 地圖移動動畫潤滑控制函式
+  void _animatedMapMove(LatLng destLocation, double destZoom) {
+    final latTween = Tween<double>(
+      begin: _mapController.camera.center.latitude,
+      end: destLocation.latitude,
+    );
+    final lngTween = Tween<double>(
+      begin: _mapController.camera.center.longitude,
+      end: destLocation.longitude,
+    );
+    final zoomTween = Tween<double>(
+      begin: _mapController.camera.zoom,
+      end: destZoom,
+    );
+
+    final AnimationController controller = AnimationController(
+      duration: const Duration(milliseconds: 500),
+      vsync: this,
+    );
+
+    final Animation<double> animation = CurvedAnimation(
+      parent: controller,
+      curve: Curves.fastOutSlowIn,
+    );
+
+    controller.addListener(() {
+      _mapController.move(
+        LatLng(latTween.evaluate(animation), lngTween.evaluate(animation)),
+        zoomTween.evaluate(animation),
+      );
+    });
+
+    animation.addStatusListener((status) {
+      if (status == AnimationStatus.completed ||
+          status == AnimationStatus.dismissed) {
+        controller.dispose();
+      }
+    });
+
+    controller.forward();
+  }
+
   void _onMarkerTapped(Map<String, dynamic> shop) {
     _isTrackingUser = false;
     setState(() {
       _selectedRestaurant = shop;
     });
     _updateFilterAndMarkers();
-    _mapController.move(LatLng(shop['lat'], shop['lng']), 16.0);
+    _animatedMapMove(LatLng(shop['lat'], shop['lng']), 16.0);
   }
 
   // 獲取手機 GPS 位置並支援自動追蹤與旋轉方向
