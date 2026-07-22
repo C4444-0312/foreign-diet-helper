@@ -1,11 +1,12 @@
-import 'dart:convert'; // 🌟 引入 JSON 解析
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:geolocator/geolocator.dart'; // 引入 GPS 定位套件
-import 'package:shared_preferences/shared_preferences.dart'; // 🌟 引入 SharedPreferences 讀取語言偏好
+import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class RestaurantMapScreen extends StatefulWidget {
   const RestaurantMapScreen({super.key});
@@ -19,7 +20,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final TextEditingController _searchController = TextEditingController();
 
-  // 核心快取資料結構：嚴禁在 build 中動態建立以防 OOM 閃退
+  // 核心快取資料結構
   List<Map<String, dynamic>> _allRestaurants = [];
   List<Map<String, dynamic>> _filteredRestaurants = [];
   List<Marker> _mapMarkers = [];
@@ -33,9 +34,15 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
   // 當前被點擊的店家詳細資訊
   Map<String, dynamic>? _selectedRestaurant;
 
-  // 🌟 多國語系對照變數
+  // 多國語系對照變數
   String _currentLanguage = 'English';
   Map<String, dynamic> _localizedStrings = {};
+
+  // 定位與方向追蹤變數
+  StreamSubscription<Position>? _positionStreamSubscription;
+  LatLng? _currentPosition;
+  double _currentHeading = 0.0;
+  bool _isTrackingUser = false;
 
   // 國家清單對照表
   final List<Map<String, String>> _countryList = [
@@ -53,17 +60,25 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
   @override
   void initState() {
     super.initState();
-    _loadTranslations(); // 🌟 初始化時載入字典檔
+    _loadTranslations();
     _fetchRestaurantsData();
-    _locateUser(moveToPosition: false); // 初始化時背景拿定位，先不搬移視角
+    _locateUser(moveToPosition: false);
   }
 
-  // 🌟 載入 assets/lang/translations.json 字典檔
+  @override
+  void dispose() {
+    _positionStreamSubscription?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadTranslations() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       _currentLanguage = prefs.getString('user_language') ?? 'English';
-      final String jsonContent = await DefaultAssetBundle.of(context).loadString('assets/lang/translations.json');
+      final String jsonContent = await DefaultAssetBundle.of(
+        context,
+      ).loadString('assets/lang/translations.json');
       final Map<String, dynamic> totalMap = json.decode(jsonContent);
       if (totalMap.containsKey(_currentLanguage)) {
         setState(() {
@@ -75,12 +90,10 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
     }
   }
 
-  // 🌟 簡潔防爆翻譯語法糖
   String _t(String key) {
     return _localizedStrings[key] ?? key;
   }
 
-  // 一次性獲取 Firebase 資料並快取
   Future<void> _fetchRestaurantsData() async {
     try {
       final snapshot = await _firestore.collection('restaurant').get();
@@ -109,7 +122,6 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
     }
   }
 
-  // 核心優化：只有在篩選條件、搜尋字改變時，才主動重構列表與 Marker
   void _updateFilterAndMarkers() {
     final List<Map<String, dynamic>> tempList = _allRestaurants.where((shop) {
       final bool matchesCountry =
@@ -121,38 +133,90 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
       return matchesCountry && matchesSearch;
     }).toList();
 
-    final List<Marker> tempMarkers = tempList.map((shop) {
-      return Marker(
-        point: LatLng(shop['lat'], shop['lng']),
-        width: 45,
-        height: 44,
-        alignment: Alignment.center,
-        child: GestureDetector(
-          onTap: () => _onMarkerTapped(shop),
+    final List<Marker> tempMarkers = [];
+
+    // 1. 若有使用者即時定位，加上使用者定位 Marker
+    if (_currentPosition != null) {
+      tempMarkers.add(
+        Marker(
+          point: _currentPosition!,
+          width: 32,
+          height: 32,
+          alignment: Alignment.center,
           child: Container(
-            padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: const Color(0xFF5F33E1).withValues(alpha: 0.2),
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFD1D5DB), width: 1.2),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withAlpha((0.15 * 255).round()),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
             ),
-            child: Center(
-              child: Text(
-                getFlagEmoji(shop['country_code']),
-                style: const TextStyle(fontSize: 18),
+            padding: const EdgeInsets.all(4),
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFF5F33E1),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2.5),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Colors.black26,
+                    blurRadius: 6,
+                    offset: Offset(0, 2),
+                  ),
+                ],
               ),
             ),
           ),
         ),
       );
-    }).toList();
+    }
+
+    // 2. 加入所有餐廳地圖標記 (當前被選取的餐廳加上醒目特殊視覺效果)
+    for (var shop in tempList) {
+      final bool isSelected =
+          _selectedRestaurant != null &&
+          _selectedRestaurant!['id'] == shop['id'];
+
+      tempMarkers.add(
+        Marker(
+          point: LatLng(shop['lat'], shop['lng']),
+          width: 45,
+          height: 44,
+          alignment: Alignment.center,
+          child: GestureDetector(
+            onTap: () => _onMarkerTapped(shop),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOutBack,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: isSelected ? const Color(0xFFEBE5FF) : Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isSelected
+                      ? const Color(0xFF5F33E1)
+                      : const Color(0xFFD1D5DB),
+                  width: isSelected ? 2.8 : 1.2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: isSelected
+                        ? const Color(0xFF5F33E1).withValues(alpha: 0.45)
+                        : Colors.black.withAlpha((0.15 * 255).round()),
+                    blurRadius: isSelected ? 12 : 4,
+                    spreadRadius: isSelected ? 2 : 0,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Center(
+                child: Text(
+                  getFlagEmoji(shop['country_code']),
+                  style: const TextStyle(fontSize: 18),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     setState(() {
       _filteredRestaurants = tempList;
@@ -162,24 +226,23 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
   }
 
   void _onMarkerTapped(Map<String, dynamic> shop) {
+    _isTrackingUser = false;
     setState(() {
       _selectedRestaurant = shop;
     });
+    _updateFilterAndMarkers();
     _mapController.move(LatLng(shop['lat'], shop['lng']), 16.0);
   }
 
-  // 獲取手機目前真實 GPS 位置並移動地圖
+  // 獲取手機 GPS 位置並支援自動追蹤與旋轉方向
   Future<void> _locateUser({bool moveToPosition = true}) async {
-    bool serviceEnabled;
-    LocationPermission permission;
-
-    serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       if (moveToPosition) _showSnackBar('請開啟手機的 GPS 定位服務喔！');
       return;
     }
 
-    permission = await Geolocator.checkPermission();
+    LocationPermission permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
       if (permission == LocationPermission.denied) {
@@ -200,15 +263,54 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
         ),
       );
 
+      final LatLng userLatLng = LatLng(position.latitude, position.longitude);
+
+      setState(() {
+        _currentPosition = userLatLng;
+        _currentHeading = position.heading;
+      });
+
       if (moveToPosition) {
-        _mapController.move(
-          LatLng(position.latitude, position.longitude),
-          15.0,
-        );
+        _isTrackingUser = true;
+        _selectedRestaurant = null;
+        _mapController.moveAndRotate(userLatLng, 16.0, _currentHeading);
+        _startLocationUpdates();
       }
+
+      _updateFilterAndMarkers();
     } catch (e) {
       if (moveToPosition) _showSnackBar('獲取位置時發生錯誤: $e');
     }
+  }
+
+  void _startLocationUpdates() {
+    _positionStreamSubscription?.cancel();
+    const LocationSettings locationSettings = LocationSettings(
+      accuracy: LocationAccuracy.high,
+      distanceFilter: 2,
+    );
+
+    _positionStreamSubscription =
+        Geolocator.getPositionStream(locationSettings: locationSettings).listen(
+          (Position position) {
+            if (!mounted) return;
+
+            final LatLng newPos = LatLng(position.latitude, position.longitude);
+            setState(() {
+              _currentPosition = newPos;
+              _currentHeading = position.heading;
+            });
+            _updateFilterAndMarkers();
+
+            if (_isTrackingUser) {
+              _mapController.moveAndRotate(
+                newPos,
+                _mapController.camera.zoom,
+                _currentHeading,
+              );
+            }
+          },
+        );
   }
 
   void _showSnackBar(String message) {
@@ -269,7 +371,9 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                 // 🗺️ 1. 底層地圖
                 Positioned.fill(
                   child: MediaQuery(
-                    data: MediaQuery.of(context).copyWith(viewInsets: EdgeInsets.zero),
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(viewInsets: EdgeInsets.zero),
                     child: FlutterMap(
                       mapController: _mapController,
                       options: MapOptions(
@@ -278,8 +382,15 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                         minZoom: 7.5,
                         maxZoom: 18.0,
                         interactionOptions: const InteractionOptions(
-                          flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+                          flags: InteractiveFlag.all,
                         ),
+                        onPositionChanged: (position, hasGesture) {
+                          if (hasGesture && _isTrackingUser) {
+                            setState(() {
+                              _isTrackingUser = false;
+                            });
+                          }
+                        },
                         cameraConstraint: CameraConstraint.contain(
                           bounds: LatLngBounds(
                             const LatLng(21.5, 119.0),
@@ -289,12 +400,14 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                       ),
                       children: [
                         TileLayer(
-                          urlTemplate: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+                          urlTemplate:
+                              'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
                           subdomains: const ['a', 'b', 'c', 'd'],
                           keepBuffer: 6,
-                          tileUpdateTransformer: TileUpdateTransformers.debounce(
-                            const Duration(milliseconds: 100),
-                          ),
+                          tileUpdateTransformer:
+                              TileUpdateTransformers.debounce(
+                                const Duration(milliseconds: 100),
+                              ),
                         ),
                         MarkerLayer(markers: _mapMarkers),
                       ],
@@ -335,7 +448,6 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                               _updateFilterAndMarkers();
                             },
                             decoration: InputDecoration(
-                              // 🌟 核心修正：動態語系提示字
                               hintText: _t('find_restaurant_hint'),
                               hintStyle: const TextStyle(
                                 color: Color(0xFFA9A9A9),
@@ -395,7 +507,6 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                           ? Padding(
                               padding: const EdgeInsets.all(16.0),
                               child: Text(
-                                // 🌟 核心修正：找不到餐廳動態多國語系
                                 _t('no_restaurant_found'),
                                 style: const TextStyle(
                                   color: Colors.grey,
@@ -444,7 +555,6 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                                       _searchQuery = '';
                                       _searchController.text = shop['name'];
                                       _onMarkerTapped(shop);
-                                      _updateFilterAndMarkers();
                                     },
                                   ),
                                 );
@@ -499,7 +609,6 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              // 🌟 核心修正：國家篩選按鈕動態多國語系
                               _t('country_filter'),
                               style: const TextStyle(
                                 color: Colors.white,
@@ -599,7 +708,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                 // 🏪 6. 店家詳細資訊彈出卡片 (Popup Card)
                 if (_selectedRestaurant != null && !isKeyboardOpen)
                   Positioned(
-                    bottom: 24,
+                    bottom: 45,
                     left: 16,
                     right: 16,
                     child: Container(
@@ -646,14 +755,15 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                                 ),
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(),
-                                onPressed: () =>
-                                    setState(() => _selectedRestaurant = null),
+                                onPressed: () {
+                                  setState(() => _selectedRestaurant = null);
+                                  _updateFilterAndMarkers();
+                                },
                               ),
                             ],
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            // 🌟 核心修正：地址動態多國語系
                             '📍 ${_t('address_label')}: ${_selectedRestaurant!['address']}',
                             style: const TextStyle(
                               fontSize: 13,
@@ -663,7 +773,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                           const SizedBox(height: 14),
                           SizedBox(
                             width: double.infinity,
-                            height: 40,
+                            height: 50,
                             child: ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF5F33E1),
@@ -674,9 +784,10 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                               ),
                               icon: const Icon(Icons.map_outlined, size: 18),
                               label: Text(
-                                // 🌟 核心修正：導航按鈕動態多國語系
                                 _t('google_map_navigate'),
-                                style: const TextStyle(fontWeight: FontWeight.bold),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                               onPressed: () => _openGoogleMap(
                                 _selectedRestaurant!['lat'],
@@ -694,11 +805,13 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen> {
                     _searchQuery.isEmpty &&
                     !isKeyboardOpen)
                   Positioned(
-                    bottom: 24,
+                    bottom: 50,
                     right: 16,
                     child: FloatingActionButton(
                       mini: true,
-                      backgroundColor: const Color(0xFF8EA0D4),
+                      backgroundColor: _isTrackingUser
+                          ? const Color(0xFF5F33E1)
+                          : const Color(0xFF8EA0D4),
                       shape: const CircleBorder(),
                       onPressed: () => _locateUser(moveToPosition: true),
                       child: const Icon(
