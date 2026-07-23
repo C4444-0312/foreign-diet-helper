@@ -7,11 +7,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart'; 
 import 'package:http/http.dart' as http; 
 
-enum ScannerState { capture, confirm, ocrResult, detail }
+// 🎯 重構 1：將原本的 ocrResult 改為更精準的 menuResult
+enum ScannerState { capture, confirm, menuResult, detail }
 
 class MenuScannerScreen extends StatefulWidget {
   final bool isActive; 
-  // 🌟 核心新增：回傳掃描資料並通知 HomeScreen 切換分頁的回調函式
   final Function(List<String>, Map<String, bool>, Map<String, List<dynamic>>)? onAskAI;
 
   static const String geminiApiKey = String.fromEnvironment(
@@ -42,7 +42,9 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
   bool _supportFlash = true; 
 
   bool _isCameraInitializing = false;
-  bool _isOcrLoading = false;
+  
+  // 🎯 重構 2：將 _isOcrLoading 更名為 _isMenuAnalyzing
+  bool _isMenuAnalyzing = false;
 
   String _selectedDish = "";
   List<String> _dishes = [];
@@ -193,13 +195,16 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
     } catch (e) { debugPrint("拍攝照片失敗: $e"); }
   }
 
-  Future<void> _performOCR() async {
+  // ==================== 🧠 核心: Gemini 多模態菜單視覺分析 (原 _performOCR) ====================
+  // 🎯 重構 3：將函式更名為更符合實際運作原理的 _analyzeMenuImage()
+  Future<void> _analyzeMenuImage() async {
     if (_imageBytes == null) return;
-    setState(() { _isOcrLoading = true; });
+    setState(() { _isMenuAnalyzing = true; });
 
     try {
       final String base64Image = base64Encode(_imageBytes!);
-      final Uri url = Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${MenuScannerScreen.geminiApiKey}');
+      
+      final Uri url = Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${MenuScannerScreen.geminiApiKey}');
 
       final response = await http.post(
         url,
@@ -209,12 +214,12 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
             {
               "parts": [
                 {
-                  "text": "You are an AI Dining Assistant. Analyze this menu image visually and perform a complete extraction, translation, and description in one single step.\n\n"
+                  "text": "You are an AI Dining Assistant. Analyze this menu image visually and perform a complete extraction and short description in one single step.\n\n"
                            "Strict Instructions:\n"
                            "1. Double-Column Scan: Scan systematically from left-to-right, top-to-bottom. Extract EVERY single eatable dish.\n"
                            "2. Noise Filtering: Automatically IGNORE restaurant names, prices, checkboxes, etc.\n"
-                           "3. OCR Correction: Correct characters into standard Traditional Chinese (Taiwan) names (e.g., '切仔蓮' -> '切仔麵', '紅油炒手' -> '紅油抄手').\n"
-                           "4. Translation & Short Description: For each dish, provide its translation and an concise description in '$_currentLanguage'.\n"
+                           "3. Menu Name Normalization: Correct characters into standard Traditional Chinese (Taiwan) names (e.g., '切仔蓮' -> '切仔麵', '紅油炒手' -> '紅油抄手').\n"
+                           "4. Short Description: For each dish, provide a concise description in '$_currentLanguage'.\n"
                            "5. Crucial Speed Limit: Each description MUST be strictly under 10-12 words.\n"
                            "6. Never output any Simplified Chinese characters."
                 },
@@ -233,10 +238,9 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
                     "type": "OBJECT",
                     "properties": {
                       "original_name": {"type": "STRING"},
-                      "translated_name": {"type": "STRING"},
                       "description": {"type": "STRING"}
                     },
-                    "required": ["original_name", "translated_name", "description"]
+                    "required": ["original_name", "description"]
                   }
                 }
               },
@@ -258,14 +262,20 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
         Map<String, bool> tempDbStatus = {};
         Map<String, List<dynamic>> tempDbIngredients = {}; 
 
+        int itemIndex = 0;
         for (var item in menuItems) {
           String original = (item['original_name'] ?? '').toString().trim();
-          String translated = (item['translated_name'] ?? '').toString().trim();
           String desc = (item['description'] ?? '').toString().trim();
           
           if (original.isNotEmpty && original != "無" && original != "None") {
-            tempDishes.add(original);
-            tempDescriptions[original] = "$translated\n\n$desc";
+            String letterLabel = String.fromCharCode(65 + (itemIndex % 26));
+            if (itemIndex >= 26) {
+              letterLabel = "${String.fromCharCode(65 + (itemIndex ~/ 26 - 1))}$letterLabel";
+            }
+            final String labeledDishName = "$letterLabel. $original";
+
+            tempDishes.add(labeledDishName);
+            tempDescriptions[labeledDishName] = desc;
             
             try {
               final dishQuery = await FirebaseFirestore.instance
@@ -274,14 +284,16 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
                   .get();
               
               bool exists = dishQuery.docs.isNotEmpty;
-              tempDbStatus[original] = exists;
+              tempDbStatus[labeledDishName] = exists;
               if (exists) {
                 final dishData = dishQuery.docs.first.data();
-                tempDbIngredients[original] = dishData['ingredients'] ?? [];
+                tempDbIngredients[labeledDishName] = dishData['ingredients'] ?? [];
               }
             } catch (dbError) {
-              tempDbStatus[original] = false;
+              tempDbStatus[labeledDishName] = false;
             }
+
+            itemIndex++;
           }
         }
 
@@ -291,7 +303,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
           _dishInDatabase = tempDbStatus; 
           _databaseDishIngredients = tempDbIngredients; 
           _selectedDish = ""; 
-          _currentState = ScannerState.ocrResult;
+          _currentState = ScannerState.menuResult;
         });
       } else {
         throw Exception("Gemini API 連線失敗");
@@ -299,14 +311,13 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
     } catch (e) {
       debugPrint("❌ Gemini 視覺分析或資料庫比對異常: $e");
     } finally {
-      if (mounted) setState(() { _isOcrLoading = false; });
+      if (mounted) setState(() { _isMenuAnalyzing = false; });
     }
   }
 
   Future<void> _fetchDishDetail(String dishName) async {
     return;
   }
-
 
   void _resetToCaptureScreen() {
     setState(() {
@@ -346,7 +357,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
   }
 
   Widget _buildTopBar() {
-    bool isOcrOrDetail = _currentState == ScannerState.ocrResult || _currentState == ScannerState.detail;
+    bool isMenuResultOrDetail = _currentState == ScannerState.menuResult || _currentState == ScannerState.detail;
     return Padding(
       padding: const EdgeInsets.only(left: 16, right: 16, top: 10),
       child: SizedBox(
@@ -354,14 +365,14 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
         child: Stack(
           alignment: Alignment.center,
           children: [
-            if (isOcrOrDetail)
+            if (isMenuResultOrDetail)
               Positioned(
                 left: 0, top: 0,
                 child: IconButton(
                   icon: const Icon(Icons.reply_rounded, color: Color(0xFF24252C), size: 28),
                   onPressed: () {
                     setState(() {
-                      _currentState = (_currentState == ScannerState.detail) ? ScannerState.ocrResult : ScannerState.confirm;
+                      _currentState = (_currentState == ScannerState.detail) ? ScannerState.menuResult : ScannerState.confirm;
                     });
                   },
                 ),
@@ -370,7 +381,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
               _t('menu_scanner_title'),
               style: const TextStyle(fontFamily: 'Lexend Deca', fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF24252C)),
             ),
-            if (isOcrOrDetail)
+            if (isMenuResultOrDetail)
               Positioned(
                 right: 0, top: 0,
                 child: IconButton(
@@ -388,15 +399,14 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
     switch (_currentState) {
       case ScannerState.capture: return _buildCaptureScreen();
       case ScannerState.confirm: return _buildConfirmScreen();
-      case ScannerState.ocrResult: return _buildOcrResultScreen(showDetail: false);
-      case ScannerState.detail: return _buildOcrResultScreen(showDetail: true);
+      case ScannerState.menuResult: return _buildMenuResultScreen(showDetail: false);
+      case ScannerState.detail: return _buildMenuResultScreen(showDetail: true);
     }
   }
 
   Widget _buildCaptureScreen() {
     return Column(
       children: [
-        // 🎯 核心修正 2：將硬編碼文字完全轉化為多國語系工具包
         Text(
           _t('camera_guide_text'),
           textAlign: TextAlign.center,
@@ -455,11 +465,11 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
             _buildCircleButton(icon: Icons.delete_outline_rounded, color: const Color(0xFFE2E7EE), iconColor: Colors.black87, onTap: _resetToCaptureScreen),
             const SizedBox(width: 40),
             GestureDetector(
-              onTap: _isOcrLoading ? null : _performOCR, 
+              onTap: _isMenuAnalyzing ? null : _analyzeMenuImage, 
               child: Container(
                 width: 84, height: 84,
                 decoration: const BoxDecoration(color: Color(0xFF8B66FF), shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 4))]),
-                child: _isOcrLoading ? const Center(child: CircularProgressIndicator(color: Colors.white)) : const Icon(Icons.file_upload_outlined, color: Colors.white, size: 40),
+                child: _isMenuAnalyzing ? const Center(child: CircularProgressIndicator(color: Colors.white)) : const Icon(Icons.file_upload_outlined, color: Colors.white, size: 40),
               ),
             ),
           ],
@@ -468,7 +478,8 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
     );
   }
 
-Widget _buildOcrResultScreen({required bool showDetail}) {
+  // 🎯 重構 4：將 _buildOcrResultScreen 更名為 _buildMenuResultScreen
+  Widget _buildMenuResultScreen({required bool showDetail}) {
     return Column(
       children: [
         if (!showDetail) ...[
@@ -483,11 +494,10 @@ Widget _buildOcrResultScreen({required bool showDetail}) {
                   decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.9), borderRadius: BorderRadius.circular(20)),
                   child: Row(
                     children: [
-                      // 🎯 核心修正 1：移除原本的 const，讓狀態狀態能動態翻譯
                       Icon(_dishes.isEmpty ? Icons.error_outline_rounded : Icons.assignment_turned_in_rounded, color: const Color(0xFF5F33E1), size: 18),
                       const SizedBox(width: 6),
                       Text(
-                        _dishes.isEmpty ? _t('analysis_failed') : _t('analysis_complete'), // 🎯 動態翻譯
+                        _dishes.isEmpty ? _t('analysis_failed') : _t('analysis_complete'), 
                         style: const TextStyle(color: Color(0xFF5F33E1), fontWeight: FontWeight.bold),
                       ),
                     ],
@@ -507,15 +517,13 @@ Widget _buildOcrResultScreen({required bool showDetail}) {
               children: [
                 const Icon(Icons.no_photography_rounded, size: 64, color: Color(0xFFC2B2FF)),
                 const SizedBox(height: 16),
-                // 🎯 核心修正 2：標題動態化 (未偵測到任何菜色)
                 Text(_t('no_dishes_title'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF24252C))),
                 const SizedBox(height: 8),
-                // 🎯 核心修正 3：描述動態化 (引導重新拍攝菜單)
                 Text(_t('no_dishes_desc'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: Color(0xFF6E6A7C), height: 1.5)),
                 const SizedBox(height: 24),
                 ElevatedButton.icon(
                   onPressed: _resetToCaptureScreen, icon: const Icon(Icons.refresh_rounded), 
-                  label: Text(_t('retake_photo')), // 🎯 核心修正 4：按鈕文字動態化
+                  label: Text(_t('retake_photo')), 
                   style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF5F33E1), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                 ),
               ],
@@ -569,7 +577,6 @@ Widget _buildOcrResultScreen({required bool showDetail}) {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                               decoration: BoxDecoration(color: const Color(0xFFF0EBFF), borderRadius: BorderRadius.circular(10)),
-                              // 🎯 核心修正 5：Detail 按鈕文字動態化
                               child: Text(_t('detail_button'), style: const TextStyle(color: Color(0xFF5F33E1), fontWeight: FontWeight.w600)),
                             ),
                           ),

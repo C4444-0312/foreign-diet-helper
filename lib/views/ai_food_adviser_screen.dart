@@ -11,7 +11,7 @@ class AiFoodAdviserScreen extends StatefulWidget {
   final List<String>? scannedDishes;
   final Map<String, bool>? dishInDatabase;
   final Map<String, List<dynamic>>? databaseDishIngredients;
-  final VoidCallback? onAnalysisClear; // 🌟 核心新增：清除上層暫存回調
+  final VoidCallback? onAnalysisClear; // 🌟 清除上層暫存回調
   final VoidCallback? onBackPressed;
   
   const AiFoodAdviserScreen({
@@ -135,7 +135,7 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
     }
   }
 
-  // ==================== 🧠 核心 1: 菜單掃描混合交叉比對分析邏輯 ====================
+  // ==================== 🧠 核心 1: 菜單掃描分析邏輯 (gemini-3.6-flash) ====================
   Future<void> _runMenuAnalysis() async {
     setState(() { _isAnalyzing = true; });
     widget.onAnalysisClear?.call();
@@ -215,12 +215,11 @@ You MUST strictly output a JSON object with this exact schema:
 }
 """;
 
-      final Uri url = Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${MenuScannerScreen.geminiApiKey}');
+      final Uri url = Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${MenuScannerScreen.geminiApiKey}');
       
       final response = await http.post(
         url,
         headers: {'Content-Type': 'application/json'},
-        // 🎯 核心防禦 1：重新灌回高精度 responseSchema，強迫 Gemini 直接返回純 JSON 格式！
         body: jsonEncode({
           "contents": [{"parts": [{"text": prompt}]}],
           "generationConfig": {
@@ -253,7 +252,6 @@ You MUST strictly output a JSON object with this exact schema:
         final Map<String, dynamic> responseData = jsonDecode(utf8.decode(response.bodyBytes));
         String contentStr = responseData['candidates'][0]['content']['parts'][0]['text'].trim();
 
-        // 🎯 核心防禦 2：強效去噪保護！萬一 AI 出怪手附帶了 Markdown 標籤，正則表達式直接當場無情剝離！
         if (contentStr.startsWith("```")) {
           contentStr = contentStr.replaceAll(RegExp(r'^```json\s*|```$'), '');
         }
@@ -281,41 +279,87 @@ You MUST strictly output a JSON object with this exact schema:
     }
   }
 
-  // ==================== 🧠 核心 2: 手動聊天對話 Gemini 串接邏輯 ====================
+  // ==================== 🧠 核心 2: 擁有完整對話記憶的手動對話 (gemini-3.6-flash) ====================
   Future<void> _runManualChatAnalysis(String userText) async {
     if (_cachedFavorites.isEmpty && _cachedHated.isEmpty) {
       await _preloadUserPreferences();
     }
 
     try {
-      final String prompt = """
-You are an AI Food Advisor. The user's interface language is "$_currentLanguage".
-The user has the following food preferences for safety context:
-- Favorite Ingredients (They like these): ${_cachedFavorites.isEmpty ? 'None' : _cachedFavorites.join(', ')}
-- Hated / Allergic Ingredients (They must AVOID these): ${_cachedHated.isEmpty ? 'None' : _cachedHated.join(', ')}
+      // 1. 建立系統提示與掃描菜單背景資訊 (System Instruction)
+      final StringBuffer systemContext = StringBuffer();
+      systemContext.writeln('You are an AI Food Advisor. The user\'s interface language is "$_currentLanguage".');
+      systemContext.writeln('User Preferences:');
+      systemContext.writeln('- Favorites: ${_cachedFavorites.isEmpty ? 'None' : _cachedFavorites.join(', ')}');
+      systemContext.writeln('- Hated/Allergic: ${_cachedHated.isEmpty ? 'None' : _cachedHated.join(', ')}');
 
-The user is asking you this custom question: "$userText"
+      if (widget.scannedDishes != null && widget.scannedDishes!.isNotEmpty) {
+        systemContext.writeln('\nCURRENT SCANNED MENU DISHES IN THIS SESSION:');
+        for (var dish in widget.scannedDishes!) {
+          final bool inDb = widget.dishInDatabase?[dish] ?? false;
+          if (inDb) {
+            final List<dynamic> dbIngs = widget.databaseDishIngredients?[dish] ?? [];
+            final List<String> ingNames = dbIngs.map<String>((e) {
+              return _currentLanguage == 'Traditional Chinese'
+                  ? (e['name_zh'] ?? e['name_en'] ?? '')
+                  : (e['name_en'] ?? e['name_zh'] ?? '');
+            }).toList();
+            systemContext.writeln('- "$dish": Exact ingredients = ${ingNames.join(', ')}');
+          } else {
+            systemContext.writeln('- "$dish": (Not in DB, predict standard ingredients)');
+          }
+        }
+      }
 
-Instructions:
-1. STRICT RELEVANCE GUARDRAIL (CRITICAL): 
-   Evaluate if the user's question is related to food, dishes, cooking, ingredients, restaurants, nutrition, dietary preferences, or dining safety. 
-   - If the question is NOT related to food or dining at all (e.g., asking for coding help, general knowledge, math, chatting about sports, tech, or politics), you MUST politely refuse to answer. 
-   - State clearly that your expertise is strictly limited to food advice and dietary safety, and kindly invite them to ask something about menus or Taiwanese dishes instead.
-   - Do this response entirely in the language: "$_currentLanguage".
+      systemContext.writeln('''
 
-2. FOOD-RELATED RESPONSE LOGIC:
-   - If the topic IS related to food, answer the user's question directly, warmly, and naturally in the language: "$_currentLanguage".
-   - If they ask about a specific dish, warn them if it traditionally contains any of their Hated/Allergic ingredients listed above.
+STRICT INSTRUCTIONS FOR MANUAL CHAT:
+1. STRICT RELEVANCE GUARDRAIL: If the user's question is NOT related to food, dishes, cooking, nutrition, or dining safety, politely refuse to answer in "$_currentLanguage".
+2. CONTEXT MEMORY (CRITICAL): Use the scanned menu dishes and past conversation history provided below to answer follow-up questions accurately (e.g., "Which dish keeps me full longer?", "Tell me more about Dish A").
+3. ALWAYS respond in the user's interface language: "$_currentLanguage".
+4. Output standard conversational plain text responses. Do NOT output JSON. Keep the answer concise (under 3-4 sentences).
+''');
 
-3. OUTPUT FORMAT:
-   - Always output standard conversational plain text responses. Do NOT output JSON format. Keep the answer concise and under 3-4 sentences.
-""";
+      // 2. 將前面的聊天歷史紀錄 (_messages) 轉換為 Gemini 認得的多輪對話 (contents)
+      final List<Map<String, dynamic>> apiContents = [];
 
-      final Uri url = Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${MenuScannerScreen.geminiApiKey}');
+      for (var msg in _messages) {
+        final String role = (msg['isUser'] == true) ? 'user' : 'model';
+
+        if (msg['isAnalysis'] == true) {
+          // 將菜單分析卡片資訊轉化為文字記憶發送給 AI
+          final StringBuffer analysisText = StringBuffer();
+          analysisText.writeln(msg['text'] ?? '');
+          final recs = msg['recommendations'] as List<dynamic>? ?? [];
+          if (recs.isNotEmpty) {
+            analysisText.writeln("Analyzed Dishes Details:");
+            for (var r in recs) {
+              analysisText.writeln('- Dish: ${r['dish_name']}, Match: ${r['match_percentage']}%, Ingredients: ${r['ingredients_summary']}, Warning: ${r['warning_msg']}');
+            }
+          }
+          apiContents.add({
+            "role": role,
+            "parts": [{"text": analysisText.toString()}]
+          });
+        } else {
+          apiContents.add({
+            "role": role,
+            "parts": [{"text": msg['text'] ?? ''}]
+          });
+        }
+      }
+
+      // 🎯 Gemini 3.6 Flash API 呼叫
+      final Uri url = Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${MenuScannerScreen.geminiApiKey}');
       final response = await http.post(
         url,
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({"contents": [{"parts": [{"text": prompt}]}]}),
+        body: jsonEncode({
+          "system_instruction": {
+            "parts": [{"text": systemContext.toString()}]
+          },
+          "contents": apiContents,
+        }),
       ).timeout(const Duration(seconds: 30));
 
       if (response.statusCode == 200) {
@@ -344,7 +388,7 @@ Instructions:
   }
 
   void _handleSendMessage() {
-    if (_isAnalyzing) return; // 防禦：分析中不允許重複呼叫
+    if (_isAnalyzing) return;
     final String text = _messageController.text.trim();
     if (text.isEmpty) return;
 
@@ -386,12 +430,11 @@ Instructions:
               backgroundColor: Colors.white,
               foregroundColor: Colors.black,
               elevation: 0.5,
-              // 🎯 核心修正：手動加入客製化返回鍵，攔截預設的 Navigator.pop
               leading: IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
                 onPressed: () {
                   if (widget.onBackPressed != null) {
-                    widget.onBackPressed!(); // 呼叫上層 HomeScreen 的分頁切換邏輯
+                    widget.onBackPressed!(); 
                   } else {
                     Navigator.maybePop(context);
                   }
@@ -450,7 +493,6 @@ Instructions:
                     ),
                     child: Column(
                       children: [
-                        // 對話訊息捲動清單
                         Expanded(
                           child: _isAnalyzing && _messages.isEmpty
                               ? Center(
@@ -508,7 +550,6 @@ Instructions:
                         
                         const SizedBox(height: 8),
 
-                        // 底部文字輸入與發送區
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                           decoration: BoxDecoration(
@@ -524,7 +565,6 @@ Instructions:
                                 child: TextField(
                                   focusNode: _chatFocusNode, 
                                   controller: _messageController,
-                                  // 🎯 核心功能鎖定 1：AI 分析期間直接凍結 TextField，嚴禁使用者此時輸入任何文字！
                                   enabled: !_isAnalyzing, 
                                   style: const TextStyle(fontFamily: 'Lexend Deca', fontSize: 14),
                                   decoration: InputDecoration(
@@ -536,11 +576,9 @@ Instructions:
                                 ),
                               ),
                               GestureDetector(
-                                // 🎯 核心功能鎖定 2：AI 分析期間切斷按鈕點擊事件，不觸發發送邏輯！
                                 onTap: _isAnalyzing ? null : _handleSendMessage,
                                 child: Icon(
                                   Icons.send_rounded, 
-                                  // 🎯 核心功能鎖定 3：AI 分析期間將發送圖示轉為灰色（Grey），視覺上給予明確禁用的反饋！
                                   color: _isAnalyzing ? Colors.grey : const Color(0xFF5F33E1), 
                                   size: 22,
                                 ),
