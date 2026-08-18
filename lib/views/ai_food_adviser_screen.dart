@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'menu_scanner_screen.dart'; // 🌟 引入以讀取共享的 geminiApiKey
+import '../utils/language_helper.dart';
 
 class AiFoodAdviserScreen extends StatefulWidget {
   final List<String>? scannedDishes;
@@ -119,9 +120,9 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
 
         if (ingredientLookup.containsKey(ingId)) {
           final ingData = ingredientLookup[ingId]!;
-          final String name = _currentLanguage == 'Traditional Chinese'
-              ? (ingData['name_zh'] ?? ingData['name_en'] ?? '')
-              : (ingData['name_en'] ?? ingData['name_zh'] ?? '');
+          // 新寫法：
+          final String name = LanguageHelper.getIngredientName(ingData, _currentLanguage);
+          
           
           if (type == 'favorite') {
             _cachedFavorites.add(name);
@@ -180,12 +181,17 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
       for (var dish in widget.scannedDishes!) {
         final bool inDb = widget.dishInDatabase?[dish] ?? false;
         if (inDb) {
-          final List<dynamic> dbIngs = widget.databaseDishIngredients?[dish] ?? [];
-          final List<String> ingNames = dbIngs.map<String>((e) {
-            return _currentLanguage == 'Traditional Chinese'
-                ? (e['name_zh'] ?? e['name_en'] ?? '')
-                : (e['name_en'] ?? e['name_zh'] ?? '');
-          }).toList();
+          // 從 widget.databaseDishIngredients 或直接從 ingredientLookup 取出 ID 清單
+          final List<dynamic> dbIngIds = widget.databaseDishIngredients?[dish] ?? [];
+          final List<String> ingNames = dbIngIds.map<String>((ingId) {
+            if (ingId is String && ingredientLookup.containsKey(ingId)) {
+              return LanguageHelper.getIngredientName(ingredientLookup[ingId]!, _currentLanguage);
+            } else if (ingId is Map<String, dynamic>) {
+              return LanguageHelper.getIngredientName(ingId, _currentLanguage);
+            }
+            return ingId.toString();
+          }).where((name) => name.isNotEmpty).toList();
+
           dishesPromptList.add('- "$dish" (Verified in Database. Exact ingredients: ${ingNames.join(', ')})');
         } else {
           dishesPromptList.add('- "$dish" (NOT in Database. AI must predict its ingredients based on standard Taiwanese culinary tradition.)');
@@ -279,14 +285,23 @@ You MUST strictly output a JSON object with this exact schema:
     }
   }
 
-  // ==================== 🧠 核心 2: 擁有完整對話記憶的手動對話 (gemini-3.6-flash) ====================
+// ==================== 🧠 核心 2: 擁有完整對話記憶的手動對話 (gemini-3.7-flash) ====================
   Future<void> _runManualChatAnalysis(String userText) async {
     if (_cachedFavorites.isEmpty && _cachedHated.isEmpty) {
       await _preloadUserPreferences();
     }
 
     try {
-      // 1. 建立系統提示與掃描菜單背景資訊 (System Instruction)
+      // 🌟 1. 取得食材全表快取，用來比對 ID (例如 I00001 -> 該語言名稱)
+      Map<String, Map<String, dynamic>> ingredientLookup = {};
+      if (widget.scannedDishes != null && widget.scannedDishes!.isNotEmpty) {
+        final ingSnap = await FirebaseFirestore.instance.collection('ingredient').get();
+        for (var doc in ingSnap.docs) {
+          ingredientLookup[doc.id] = doc.data();
+        }
+      }
+
+      // 2. 建立系統提示與掃描菜單背景資訊 (System Instruction)
       final StringBuffer systemContext = StringBuffer();
       systemContext.writeln('You are an AI Food Advisor. The user\'s interface language is "$_currentLanguage".');
       systemContext.writeln('User Preferences:');
@@ -299,18 +314,23 @@ You MUST strictly output a JSON object with this exact schema:
           final bool inDb = widget.dishInDatabase?[dish] ?? false;
           if (inDb) {
             final List<dynamic> dbIngs = widget.databaseDishIngredients?[dish] ?? [];
+            
+            // 🌟 轉換食材名稱：支援 ID 查表 (I00001) 或 Map 格式，並對齊當前語系
             final List<String> ingNames = dbIngs.map<String>((e) {
-              return _currentLanguage == 'Traditional Chinese'
-                  ? (e['name_zh'] ?? e['name_en'] ?? '')
-                  : (e['name_en'] ?? e['name_zh'] ?? '');
-            }).toList();
+              if (e is String && ingredientLookup.containsKey(e)) {
+                return LanguageHelper.getIngredientName(ingredientLookup[e]!, _currentLanguage);
+              } else if (e is Map<String, dynamic>) {
+                return LanguageHelper.getIngredientName(e, _currentLanguage);
+              }
+              return e.toString();
+            }).where((name) => name.isNotEmpty).toList();
+
             systemContext.writeln('- "$dish": Exact ingredients = ${ingNames.join(', ')}');
           } else {
             systemContext.writeln('- "$dish": (Not in DB, predict standard ingredients)');
           }
         }
       }
-
       systemContext.writeln('''
 
 STRICT INSTRUCTIONS FOR MANUAL CHAT:
@@ -349,8 +369,8 @@ STRICT INSTRUCTIONS FOR MANUAL CHAT:
         }
       }
 
-      // 🎯 Gemini 3.6 Flash API 呼叫
-      final Uri url = Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${MenuScannerScreen.geminiApiKey}');
+      // 🎯 Gemini 3.7 Flash API 呼叫
+      final Uri url = Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.7-flash:generateContent?key=${MenuScannerScreen.geminiApiKey}');
       final response = await http.post(
         url,
         headers: {'Content-Type': 'application/json'},

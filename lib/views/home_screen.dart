@@ -15,6 +15,7 @@ import 'set_ingredient_preference_screen.dart';
 import 'ai_food_adviser_screen.dart';
 import 'menu_scanner_screen.dart';
 import 'restaurant_map_screen.dart';
+import '../utils/language_helper.dart';
 
 String _activePreferenceView = 'favorite'; 
 final PreferenceService _preferenceService = PreferenceService();
@@ -244,9 +245,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 final ingData = ingredientLookup[ingId]!;
                 displayList.add({
                   'ingredient_id': ingId,
-                  'name_zh': ingData['name_zh'],
-                  'name_en': ingData['name_en'],
                   'preference_type': pref['preference_type'],
+                  ...ingData, // 展開所有多語系欄位 (name_zh, name_en, name_vi...)
                 });
               }
             }
@@ -375,7 +375,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Column(
         children: items.map((item) {
-          final String displayName = _currentLanguage == 'Traditional Chinese' ? (item['name_zh'] ?? item['name_en'] ?? '') : (item['name_en'] ?? item['name_zh'] ?? '');
+          final String displayName = LanguageHelper.getIngredientName(item, _currentLanguage);
           return Container(
             margin: const EdgeInsets.only(bottom: 12), padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),

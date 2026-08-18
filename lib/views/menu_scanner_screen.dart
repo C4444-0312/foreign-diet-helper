@@ -204,7 +204,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
     try {
       final String base64Image = base64Encode(_imageBytes!);
       
-      final Uri url = Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${MenuScannerScreen.geminiApiKey}');
+      final Uri url = Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.7-flash:generateContent?key=${MenuScannerScreen.geminiApiKey}');
 
       final response = await http.post(
         url,

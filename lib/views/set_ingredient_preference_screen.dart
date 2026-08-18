@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart'; // 🌟 引入 SharedPreferences
 import '../services/preference_service.dart';
+import '../utils/language_helper.dart';
 
 class SetIngredientPreferenceScreen extends StatefulWidget {
   final String preferenceType; // 'favorite' 或 'hated'
@@ -37,7 +38,7 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
     'All', 'Seasonings_and_Sauces', 'Seafood', 'Grains_and_Rice', 'Spices',
     'Meat', 'Vegetables', 'Herbs', 'Sweeteners', 'Fruits', 'Mushrooms',
     'Processed_foods', 'Eggs', 'Beans_and_Soy', 'Chinese_herbal_medicine',
-    'Dairy', 'Nuts_and_Seeds', 'Bakery_and_Baking'
+    'Dairy', 'Nuts_and_Seeds', 'Bakery_and_Baking',"Oils_and_Fats"
   ];
   
   String _selectedCategory = 'All';
@@ -47,6 +48,7 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
     super.initState();
     _loadTranslations(); // 🌟 初始化時載入字典檔
   }
+
 
   // 🌟 載入 assets/lang/translations.json 字典檔
   Future<void> _loadTranslations() async {
@@ -60,6 +62,8 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
           _localizedStrings = totalMap[_currentLanguage];
         });
       }
+
+
     } catch (e) {
       debugPrint("❌ 載入食材偏好頁語系失敗: $e");
     }
@@ -216,13 +220,14 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                       }
                       
                       if (_searchQuery.isNotEmpty) {
+                        final data = doc.data() as Map<String, dynamic>;
+                        final String localizedName = LanguageHelper.getIngredientName(data, _currentLanguage).toLowerCase();
                         final String nameZh = (doc['name_zh'] ?? '').toString().toLowerCase();
                         final String nameEn = (doc['name_en'] ?? '').toString().toLowerCase();
                         final String query = _searchQuery.toLowerCase();
-                        
-                        if (!nameZh.contains(query) && !nameEn.contains(query)) {
-                          return false; 
-                        }
+                        if (!localizedName.contains(query) && !nameZh.contains(query) && !nameEn.contains(query)) {
+                            return false; 
+                          }
                       }
                       return true;
                     }).toList();
@@ -243,13 +248,10 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                       itemBuilder: (context, index) {
                         final doc = filteredDocs[index];
                         final String ingId = doc.id;
-                        final String nameZh = doc['name_zh'] ?? '';
-                        final String nameEn = doc['name_en'] ?? '';
                         final bool isChecked = checkedIds.contains(ingId);
 
                         // 依據目前介面語系動態決定食材卡片顯示中文 or 英文名稱
-                        final String displayListName = _currentLanguage == 'Traditional Chinese' 
-                            ? nameZh : nameEn;
+                        final String displayListName = LanguageHelper.getIngredientName(doc.data() as Map<String, dynamic>, _currentLanguage);
 
                         return Container(
                           margin: const EdgeInsets.only(bottom: 14),

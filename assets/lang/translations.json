@@ -52,6 +52,7 @@
     "Dairy": "Dairy",
     "Nuts_and_Seeds": "Nuts & Seeds",
     "Bakery_and_Baking": "Bakery & Baking",
+    "Oils_and_Fats": "Oils & Fats",
     "Tea": "Tea"
   },
   "Traditional Chinese": {
@@ -107,6 +108,7 @@
     "Dairy": "乳製品",
     "Nuts_and_Seeds": "堅果與種子",
     "Bakery_and_Baking": "烘焙與烘烤食品",
+    "Oils_and_Fats": "油脂類",
     "Tea": "茶類"
   },
   "Vietnamese": {
@@ -162,6 +164,7 @@
     "Dairy": "Sản phẩm từ sữa",
     "Nuts_and_Seeds": "Hạt & Quả hạch",
     "Bakery_and_Baking": "Bánh mì & Đồ nướng",
+    "Oils_and_Fats": "Dầu & Mỡ",
     "Tea": "Trà"
   },
   "Japanese": {
@@ -217,6 +220,7 @@
     "Dairy": "乳製品",
     "Nuts_and_Seeds": "ナッツ・種実類",
     "Bakery_and_Baking": "ベーカリー・製菓",
+    "Oils_and_Fats": "油脂類",
     "Tea": "茶類"
   },
   "Korean": {
@@ -272,6 +276,7 @@
     "Dairy": "유제품",
     "Nuts_and_Seeds": "견과류 및 씨앗",
     "Bakery_and_Baking": "베이커리 및 제과",
+    "Oils_and_Fats": "유지류 및 기름",
     "Tea": "차류"
   },
   "Thai": {
@@ -327,6 +332,7 @@
     "Dairy": "ผลิตภัณฑ์นม",
     "Nuts_and_Seeds": "ถั่วเปลือกแข็งและเมล็ดพืช",
     "Bakery_and_Baking": "เบเกอรี่และขนมอบ",
+    "Oils_and_Fats": "น้ำมันและไขมัน",
     "Tea": "ชา"
   },
   "Indonesian": {
@@ -382,6 +388,7 @@
     "Dairy": "Produk Susu",
     "Nuts_and_Seeds": "Kacang & Biji-bijian",
     "Bakery_and_Baking": "Roti & Kue",
+    "Oils_and_Fats": "Minyak & Lemak",
     "Tea": "Teh"
   },
   "Malay": {
@@ -437,6 +444,7 @@
     "Dairy": "Produk Tenusu",
     "Nuts_and_Seeds": "Kacang & Biji-bijian",
     "Bakery_and_Baking": "Roti & Pastri",
+    "Oils_and_Fats": "Minyak & Lemak",
     "Tea": "Teh"
   },
   "Filipino": {
@@ -492,6 +500,7 @@
     "Dairy": "Mga Produktong Gatas",
     "Nuts_and_Seeds": "Mga Nuts at Binhi",
     "Bakery_and_Baking": "Tinapay at Pagbe-bake",
+    "Oils_and_Fats": "Mga Mantika at Taba",
     "Tea": "Tsaa"
   },
   "Spanish": {
@@ -547,6 +556,7 @@
     "Dairy": "Productos lácteos",
     "Nuts_and_Seeds": "Frutos secos y semillas",
     "Bakery_and_Baking": "Panadería y repostería",
+    "Oils_and_Fats": "Aceites y grasas",
     "Tea": "Té"
   },
   "French": {
@@ -602,6 +612,7 @@
     "Dairy": "Produits laitiers",
     "Nuts_and_Seeds": "Fruits à coque et graines",
     "Bakery_and_Baking": "Boulangerie et pâtisserie",
+    "Oils_and_Fats": "Huiles et graisses",
     "Tea": "Thé"
   },
   "German": {
@@ -657,6 +668,7 @@
     "Dairy": "Milchprodukte",
     "Nuts_and_Seeds": "Nüsse & Samen",
     "Bakery_and_Baking": "Backwaren",
+    "Oils_and_Fats": "Öle & Fette",
     "Tea": "Tee"
   },
   "Hindi": {
@@ -712,6 +724,63 @@
     "Dairy": "दुग्ध उत्पाद",
     "Nuts_and_Seeds": "नट्स और बीज",
     "Bakery_and_Baking": "बेकरी और बेकिंग",
+    "Oils_and_Fats": "तेल और वसा",
     "Tea": "चाय"
+  },
+  "Myanmar": {
+    "hello": "မင်္ဂလာပါ!",
+    "country": "နိုင်ငံ",
+    "language": "ဘာသာစကား",
+    "eating_pref": "အစားအသောက် စိတ်ကြိုက်ရွေးချယ်မှု",
+    "favorite": "အကြိုက်ဆုံး",
+    "hated": "မကြိုက်သော",
+    "fav_ingredients": "အကြိုက်ဆုံး ပါဝင်ပစ္စည်းများ စာရင်း",
+    "hated_ingredients": "မကြိုက်သော ပါဝင်ပစ္စည်းများ စာရင်း",
+    "menu_scanner_title": "မီနူး စကင်နာ",
+    "ai_advisor_title": "AI အစားအသောက် အကြံပေး",
+    "ask_ai_button": "AI အစားအသောက် အကြံပေးကို မေးပါ",
+    "disclaimer_watermark": "သတိပေးချက်- AI ၏ အဖြေများသည် ရည်ညွှန်းရန်သာ ဖြစ်သည်။ ဓာတ်မတည့်မှု ရှိပါက ဆိုင်ဝန်ထမ်းနှင့် တိုက်ရိုက် အတည်ပြုပါ။",
+    "not_in_db": "ဒေတာဘေ့စ်တွင် မရှိပါ",
+    "find_restaurant_hint": "စားသောက်ဆိုင် ရှာရန်...",
+    "country_filter": "နိုင်ငံအလိုက် စစ်ထုတ်ရန်",
+    "google_map_navigate": "Google Maps ဖြင့် သွားပါ",
+    "no_restaurant_found": "စားသောက်ဆိုင် ရှာမတွေ့ပါ 😢",
+    "address_label": "လိပ်စာ",
+    "search_country_hint": "နိုင်ငံ ရှာရန်...",
+    "no_results_found": "ရလဒ် မတွေ့ပါ",
+    "search_ingredient_hint": "ပါဝင်ပစ္စည်း အမည်ဖြင့် ရှာရန်...",
+    "no_ingredient_match": "ကိုက်ညီသော ပါဝင်ပစ္စည်း မရှိပါ။",
+    "set_fav_title": "အကြိုက်ဆုံး ပါဝင်ပစ္စည်းများ သတ်မှတ်ရန်",
+    "set_hated_title": "မကြိုက်သော ပါဝင်ပစ္စည်းများ သတ်မှတ်ရန်",
+    "welcome_msg": "မင်္ဂလာပါ! ကျွန်ုပ်သည် သင်၏ AI အစားအသောက် အကြံပေး ဖြစ်ပါသည်။ ထိုင်ဝမ်အစားအစာများ၊ ပါဝင်ပစ္စည်းများ သို့မဟုတ် အစားအသောက် ဘေးကင်းရေးနှင့် ပတ်သက်၍ မည်သည့်အရာကိုမဆို မေးမြန်းနိုင်ပါသည်!",
+    "ask_input_hint": "ပါဝင်ပစ္စည်းများကို ရိုက်ထည့်ပါ သို့မဟုတ် မီနူးအကြောင်း မေးပါ...",
+    "ai_analyzing_hint": "AI သည် အစားအသောက် ပါဝင်ပစ္စည်းများကို ခွဲခြမ်းစိတ်ဖြာနေပါသည်...",
+    "camera_guide_text": "ကင်မရာကို ရိုးရာတရုတ်ဘာသာ မီနူးသို့ ချိန်ရွယ်ပါ၊ စနစ်က ပါဝင်ပစ္စည်းများကို အလိုအလျောက် ခွဲခြမ်းစိတ်ဖြာပေးပါမည်။",
+    "analysis_failed": "ခွဲခြမ်းစိတ်ဖြာမှု မအောင်မြင်ပါ ❌",
+    "analysis_complete": "ခွဲခြမ်းစိတ်ဖြာမှု ပြီးပါပြီ  ",
+    "no_dishes_title": "ဟင်းလျာများ မတွေ့ပါ",
+    "no_dishes_desc": "စကင်န်ဖတ်ထားသော ပုံသည် အစားအသောက် မီနူးမဟုတ်ပါ သို့မဟုတ် မှန်ကန်သော ဟင်းလျာများ မပါဝင်ပါ။ စားသောက်ဆိုင် မီနူး၏ ပုံကို ရှင်းလင်းစွာ ပြန်ရိုက်ပါ။",
+    "retake_photo": "ပုံပြန်ရိုက်ရန်",
+    "detail_button": "အသေးစိတ်",
+    "All": "ပါဝင်ပစ္စည်း အားလုံး",
+    "Seasonings_and_Sauces": "အမွှေးအကြိုင်နှင့် ဆော့စ်များ",
+    "Seafood": "ပင်လယ်စာ",
+    "Grains_and_Rice": "ကောက်နှံနှင့် ဆန်",
+    "Spices": "ဟင်းခတ်အမွှေးအကြိုင်",
+    "Meat": "အသား",
+    "Vegetables": "လတ်ဆတ်သော ဟင်းသီးဟင်းရွက်များ",
+    "Herbs": "ဆေးဖက်ဝင် အပင်များ",
+    "Sweeteners": "အချိုဓာတ်များ",
+    "Fruits": "လတ်ဆတ်သော သစ်သီးများ",
+    "Mushrooms": "မှိုများ",
+    "Processed_foods": "ပြုပြင်ထားသော အစားအစာများ",
+    "Eggs": "ဥများ",
+    "Beans_and_Soy": "ပဲနှင့် ပဲပိစပ်များ",
+    "Chinese_herbal_medicine": "တရုတ်တိုင်းရင်း ဆေးဝါးများ",
+    "Dairy": "နို့ထွက်ပစ္စည်းများ",
+    "Nuts_and_Seeds": "အခွံမာသီးနှင့် အစေ့အဆန်များ",
+    "Bakery_and_Baking": "မုန့်ဖုတ်ပစ္စည်းများ",
+    "Oils_and_Fats": "ဆီနှင့် အဆီများ",
+    "Tea": "လက်ဖက်ရည်"
   }
 }
