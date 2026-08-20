@@ -1,6 +1,6 @@
-import 'dart:convert'; // 解析 JSON
-import 'dart:ui';      // 引入 PlatformDispatcher 來抓取帳號本身的語系與地區
-import 'package:flutter/services.dart'; // 讀取本地資產檔
+import 'dart:convert';
+import 'dart:ui';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,7 +9,7 @@ import '../services/preference_service.dart';
 import 'start_screen.dart';
 import 'set_country_screen.dart';
 import 'set_language_screen.dart';
-import 'custom_bottom_dock.dart'; // 引入共用導覽列
+import 'custom_bottom_dock.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'set_ingredient_preference_screen.dart';
 import 'ai_food_adviser_screen.dart';
@@ -33,9 +33,9 @@ class _HomeScreenState extends State<HomeScreen> {
   String _currentLanguage = 'English';
 
   Map<String, dynamic> _localizedTexts = {};
-  bool _isLangLoading = true; // 載入狀態防呆
+  bool _isLangLoading = true;
 
-  // 🌟 跨分頁傳輸暫存核心變數：由 HomeScreen 統一控管
+  // 跨分頁暫存變數
   List<String>? _scannedDishes;
   Map<String, bool>? _dishInDatabase;
   Map<String, List<dynamic>>? _databaseDishIngredients;
@@ -43,7 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _loadUserSettingsAndTranslations(); // 初始化時自動加載
+    _loadUserSettingsAndTranslations();
   }
 
   Future<void> _loadUserSettingsAndTranslations() async {
@@ -72,7 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _isLangLoading = false;
       });
     } catch (e) {
-      print("❌ 載入帳號語系設定或 JSON 失敗: $e");
+      debugPrint("❌ 載入帳號語系設定或 JSON 失敗: $e");
       setState(() { _isLangLoading = false; });
     }
   }
@@ -92,6 +92,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case 'fr': return 'French';
       case 'de': return 'German';
       case 'hi': return 'Hindi';
+      case 'my': return 'Myanmar';
       default: return 'English';
     }
   }
@@ -113,6 +114,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case 'CN': return 'China';
       case 'IN': return 'India';
       case 'SG': return 'Singapore';
+      case 'MM': return 'Myanmar';
       default: return 'United States';
     }
   }
@@ -157,10 +159,10 @@ class _HomeScreenState extends State<HomeScreen> {
               Positioned.fill(
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 83),
-                    child: IndexedStack(
+                  child: IndexedStack(
                     index: _selectedIndex,
                     children: [
-                      // 🌟 Index 0: AI 飲食特助
+                      // Index 0: AI 飲食特助
                       AiFoodAdviserScreen(
                         key: ValueKey('${_currentLanguage}_advisor'),
                         scannedDishes: _scannedDishes,
@@ -171,13 +173,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           _dishInDatabase = null;
                           _databaseDishIngredients = null;
                         },
-                        // 🎯 核心修正：當在特助頁按返回時，清空這趟的掃描暫存，並絲滑切回相機分頁！
                         onBackPressed: () {
                           setState(() {
                             _scannedDishes = null;
                             _dishInDatabase = null;
                             _databaseDishIngredients = null;
-                            _selectedIndex = 1; // 0 是 AI，1 是相機掃描，2 是地圖
+                            _selectedIndex = 1;
                           });
                         },
                       ),
@@ -246,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 displayList.add({
                   'ingredient_id': ingId,
                   'preference_type': pref['preference_type'],
-                  ...ingData, // 展開所有多語系欄位 (name_zh, name_en, name_vi...)
+                  ...ingData,
                 });
               }
             }
@@ -316,15 +317,42 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                   const SizedBox(height: 28),
+                  
+                  // 🌟 修正點：使用 Expanded 與 ellipsis 防止長文字標題擠壓按鈕產生溢位
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(_activePreferenceView == 'favorite' ? _t('fav_ingredients') : _t('hated_ingredients'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.black)),
+                      Expanded(
+                        child: Text(
+                          _activePreferenceView == 'favorite' ? _t('fav_ingredients') : _t('hated_ingredients'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       GestureDetector(
                         onTap: () {
-                          Navigator.push(context, MaterialPageRoute(builder: (context) => SetIngredientPreferenceScreen(preferenceType: _activePreferenceView, currentLanguage: _currentLanguage)));
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => SetIngredientPreferenceScreen(
+                                preferenceType: _activePreferenceView,
+                                currentLanguage: _currentLanguage,
+                              ),
+                            ),
+                          );
                         },
-                        child: Container(decoration: BoxDecoration(color: _activePreferenceView == 'favorite' ? const Color.fromRGBO(30, 158, 113, 1) : const Color(0xFFD33925), shape: BoxShape.circle), padding: const EdgeInsets.all(3), child: const Icon(Icons.add, color: Colors.white, size: 20)),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: _activePreferenceView == 'favorite'
+                                ? const Color.fromRGBO(30, 158, 113, 1)
+                                : const Color(0xFFD33925),
+                            shape: BoxShape.circle,
+                          ),
+                          padding: const EdgeInsets.all(4),
+                          child: const Icon(Icons.add, color: Colors.white, size: 20),
+                        ),
                       ),
                     ],
                   ),
@@ -392,6 +420,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // 🌟 已恢復為正常的 國家/語言 資訊條樣式
   Widget _buildInfoRow(String title, String value, {required VoidCallback onTap}) {
     return GestureDetector(
       onTap: onTap,
@@ -402,7 +431,11 @@ class _HomeScreenState extends State<HomeScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(title, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500)),
-            Container(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8), decoration: BoxDecoration(color: const Color.fromRGBO(236, 231, 255, 1), borderRadius: BorderRadius.circular(16)), child: Text(value, style: const TextStyle(color: Color.fromRGBO(95, 51, 225, 1), fontWeight: FontWeight.bold, fontSize: 15))),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8), 
+              decoration: BoxDecoration(color: const Color.fromRGBO(236, 231, 255, 1), borderRadius: BorderRadius.circular(16)), 
+              child: Text(value, style: const TextStyle(color: Color.fromRGBO(95, 51, 225, 1), fontWeight: FontWeight.bold, fontSize: 15)),
+            ),
           ],
         ),
       ),
