@@ -195,8 +195,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
     } catch (e) { debugPrint("拍攝照片失敗: $e"); }
   }
 
-  // ==================== 🧠 核心: Gemini 多模態菜單視覺分析 (原 _performOCR) ====================
-  // 🎯 重構 3：將函式更名為更符合實際運作原理的 _analyzeMenuImage()
+// ==================== 🧠 核心: Gemini 多模態菜單視覺分析 ====================
   Future<void> _analyzeMenuImage() async {
     if (_imageBytes == null) return;
     setState(() { _isMenuAnalyzing = true; });
@@ -221,7 +220,8 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
                            "3. Menu Name Normalization: Correct characters into standard Traditional Chinese (Taiwan) names (e.g., '切仔蓮' -> '切仔麵', '紅油炒手' -> '紅油抄手').\n"
                            "4. Short Description: For each dish, provide a concise description in '$_currentLanguage'.\n"
                            "5. Crucial Speed Limit: Each description MUST be strictly under 10-12 words.\n"
-                           "6. Never output any Simplified Chinese characters."
+                           "6. Never output any Simplified Chinese characters.\n"
+                           "7. If the image is too blurry, unreadable, or not a menu, return an empty items array."
                 },
                 {"inlineData": {"mimeType": "image/jpeg", "data": base64Image}}
               ]
@@ -248,12 +248,22 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
             }
           }
         }),
-      ).timeout(const Duration(seconds: 60));
+      ).timeout(const Duration(seconds: 40));
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> responseData = jsonDecode(utf8.decode(response.bodyBytes));
-        final String contentJsonStr = responseData['candidates'][0]['content']['parts'][0]['text'];
+        final candidates = responseData['candidates'] as List<dynamic>?;
         
+        if (candidates == null || candidates.isEmpty) {
+          throw Exception("無法從圖片辨識出菜色內容");
+        }
+        
+        final parts = candidates[0]['content']?['parts'] as List<dynamic>?;
+        if (parts == null || parts.isEmpty) {
+          throw Exception("AI 未能產出有效文字");
+        }
+
+        final String contentJsonStr = parts[0]['text'] ?? '{}';
         final Map<String, dynamic> aiParsed = jsonDecode(contentJsonStr);
         final List<dynamic> menuItems = aiParsed['items'] ?? [];
 
@@ -303,13 +313,25 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
           _dishInDatabase = tempDbStatus; 
           _databaseDishIngredients = tempDbIngredients; 
           _selectedDish = ""; 
-          _currentState = ScannerState.menuResult;
+          _currentState = ScannerState.menuResult; // 成功進入結果頁
         });
       } else {
-        throw Exception("Gemini API 連線失敗");
+        debugPrint("❌ Gemini API 伺服器錯誤: ${response.statusCode} - ${response.body}");
+        throw Exception("API 連線錯誤 (${response.statusCode})");
       }
     } catch (e) {
       debugPrint("❌ Gemini 視覺分析或資料庫比對異常: $e");
+      if (mounted) {
+        setState(() {
+          _dishes = [];
+          _dishDescriptions = {};
+          _dishInDatabase = {};
+          _databaseDishIngredients = {};
+          _currentState = ScannerState.menuResult; // 🌟 發生錯誤時切換到結果頁，顯示「未偵測到菜色」與「重新拍攝」按鈕！
+        });
+
+
+      }
     } finally {
       if (mounted) setState(() { _isMenuAnalyzing = false; });
     }
@@ -544,40 +566,70 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
                 child: Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
+                          // 🌟 左側改為 Column：菜名在上、未建檔標籤在下，徹底釋放寬度
                           Expanded(
-                            child: Row(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Expanded(
-                                  child: Text(
-                                    dishName,
-                                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF24252C)),
+                                Text(
+                                  dishName,
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF24252C),
+                                    height: 1.2,
                                   ),
                                 ),
                                 if (isNotInDb) ...[
-                                  const SizedBox(width: 8),
+                                  const SizedBox(height: 6),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(color: const Color(0xFFFFF1F0), borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFFFFA39E))),
-                                    child: Text(_t('not_in_db'), style: const TextStyle(color: Color(0xFFCF1322), fontSize: 11, fontWeight: FontWeight.bold)),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFFF1F0),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(color: const Color(0xFFFFA39E)),
+                                    ),
+                                    child: Text(
+                                      _t('not_in_db'),
+                                      style: const TextStyle(
+                                        color: Color(0xFFCF1322),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ],
                             ),
                           ),
                           const SizedBox(width: 10),
+                          // 🌟 右側詳細按鈕微調 Padding，避免過寬佔用畫面
                           GestureDetector(
                             onTap: () {
-                              setState(() { _selectedDish = dishName; _currentState = ScannerState.detail; });
-                              _fetchDishDetail(dishName); 
+                              setState(() {
+                                _selectedDish = dishName;
+                                _currentState = ScannerState.detail;
+                              });
+                              _fetchDishDetail(dishName);
                             },
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                              decoration: BoxDecoration(color: const Color(0xFFF0EBFF), borderRadius: BorderRadius.circular(10)),
-                              child: Text(_t('detail_button'), style: const TextStyle(color: Color(0xFF5F33E1), fontWeight: FontWeight.w600)),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF0EBFF),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                _t('detail_button'),
+                                style: const TextStyle(
+                                  color: Color(0xFF5F33E1),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
                           ),
                         ],
