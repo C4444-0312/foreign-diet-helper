@@ -53,7 +53,17 @@
     "Nuts_and_Seeds": "Nuts & Seeds",
     "Bakery_and_Baking": "Bakery & Baking",
     "Oils_and_Fats": "Oils & Fats",
-    "Tea": "Tea"
+    "Tea": "Tea",
+    "open_now": "Open Now",
+    "closed_now": "Closed",
+    "filter_open_only": "Open Only",
+    "operating_hours_title": "Hours",
+    "open_24_hours": "Open 24 hours",
+    "closed_day": "Closed",
+    "gps_disabled": "Please enable GPS location services on your phone!",
+    "location_permission_denied": "Location permission was denied. Unable to get current location.",
+    "location_permission_permanently_denied": "Location permission is permanently denied. Please enable it in device settings.",
+    "location_error": "An error occurred while fetching location: "
   },
   "Traditional Chinese": {
     "hello": "哈囉！",
@@ -109,7 +119,17 @@
     "Nuts_and_Seeds": "堅果與種子",
     "Bakery_and_Baking": "烘焙與烘烤食品",
     "Oils_and_Fats": "油脂類",
-    "Tea": "茶類"
+    "Tea": "茶類",
+    "open_now": "營業中",
+    "closed_now": "休息中",
+    "filter_open_only": "僅顯示營業中",
+    "operating_hours_title": "營業時間",
+    "open_24_hours": "24 小時營業",
+    "closed_day": "休息",
+    "gps_disabled": "請開啟手機的 GPS 定位服務喔！",
+    "location_permission_denied": "定位權限被拒絕了，無法獲取目前位置。",
+    "location_permission_permanently_denied": "定位權限被永久拒絕，請至手機設定中開啟。",
+    "location_error": "獲取位置時發生錯誤: "
   },
   "Vietnamese": {
     "hello": "Xin chào!",
@@ -165,7 +185,17 @@
     "Nuts_and_Seeds": "Hạt & Quả hạch",
     "Bakery_and_Baking": "Bánh mì & Đồ nướng",
     "Oils_and_Fats": "Dầu & Mỡ",
-    "Tea": "Trà"
+    "Tea": "Trà",
+    "open_now": "Đang mở cửa",
+    "closed_now": "Đã đóng cửa",
+    "filter_open_only": "Chỉ đang mở",
+    "operating_hours_title": "Giờ mở cửa",
+    "open_24_hours": "Mở cửa 24 giờ",
+    "closed_day": "Nghỉ",
+    "gps_disabled": "Vui lòng bật dịch vụ định vị GPS trên điện thoại!",
+    "location_permission_denied": "Quyền vị trí bị từ chối, không thể lấy vị trí hiện tại.",
+    "location_permission_permanently_denied": "Quyền vị trí bị từ chối vĩnh viễn. Vui lòng bật trong cài đặt điện thoại.",
+    "location_error": "Đã xảy ra lỗi khi lấy vị trí: "
   },
   "Japanese": {
     "hello": "こんにちは！",
@@ -221,7 +251,17 @@
     "Nuts_and_Seeds": "ナッツ・種実類",
     "Bakery_and_Baking": "ベーカリー・製菓",
     "Oils_and_Fats": "油脂類",
-    "Tea": "茶類"
+    "Tea": "茶類",
+    "open_now": "営業中",
+    "closed_now": "準備中 / 定休日",
+    "filter_open_only": "営業中のみ",
+    "operating_hours_title": "営業時間",
+    "open_24_hours": "24時間営業",
+    "closed_day": "休業",
+    "gps_disabled": "スマートフォンのGPS位置情報サービスをオンにしてください！",
+    "location_permission_denied": "位置情報の権限が拒否されたため、現在地を取得できません。",
+    "location_permission_permanently_denied": "位置情報の権限が永久に拒否されています。設定から許可してください。",
+    "location_error": "位置情報の取得中にエラーが発生しました: "
   },
   "Korean": {
     "hello": "안녕하세요!",
@@ -277,7 +317,17 @@
     "Nuts_and_Seeds": "견과류 및 씨앗",
     "Bakery_and_Baking": "베이커리 및 제과",
     "Oils_and_Fats": "유지류 및 기름",
-    "Tea": "차류"
+    "Tea": "차류",
+    "open_now": "영업 중",
+    "closed_now": "영업 종료 / 휴무",
+    "filter_open_only": "영업 중만 보기",
+    "operating_hours_title": "영업시간",
+    "open_24_hours": "24시간 영업",
+    "closed_day": "휴무",
+    "gps_disabled": "휴대폰의 GPS 위치 서비스를 켜주세요!",
+    "location_permission_denied": "위치 권한이 거부되어 현재 위치를 가져올 수 없습니다.",
+    "location_permission_permanently_denied": "위치 권한이 영구적으로 거부되었습니다. 기기 설정에서 활성화해 주세요.",
+    "location_error": "위치를 가져오는 중 오류가 발생했습니다: "
   },
   "Thai": {
     "hello": "สวัสดี!",
@@ -333,7 +383,17 @@
     "Nuts_and_Seeds": "ถั่วเปลือกแข็งและเมล็ดพืช",
     "Bakery_and_Baking": "เบเกอรี่และขนมอบ",
     "Oils_and_Fats": "น้ำมันและไขมัน",
-    "Tea": "ชา"
+    "Tea": "ชา",
+    "open_now": "เปิดอยู่",
+    "closed_now": "ปิดแล้ว",
+    "filter_open_only": "เฉพาะที่เปิดอยู่",
+    "operating_hours_title": "เวลาทำการ",
+    "open_24_hours": "เปิด 24 ชั่วโมง",
+    "closed_day": "ปิดทำการ",
+    "gps_disabled": "กรุณาเปิดบริการระบุตำแหน่ง GPS บนโทรศัพท์ของคุณ!",
+    "location_permission_denied": "การอนุญาตตำแหน่งถูกปฏิเสธ ไม่สามารถระบุตำแหน่งปัจจุบันได้",
+    "location_permission_permanently_denied": "การอนุญาตตำแหน่งถูกปฏิเสธอย่างถาวร โปรดเปิดใช้งานในการตั้งค่าโทรศัพท์",
+    "location_error": "เกิดข้อผิดพลาดในการรับตำแหน่ง: "
   },
   "Indonesian": {
     "hello": "Halo!",
@@ -389,7 +449,17 @@
     "Nuts_and_Seeds": "Kacang & Biji-bijian",
     "Bakery_and_Baking": "Roti & Kue",
     "Oils_and_Fats": "Minyak & Lemak",
-    "Tea": "Teh"
+    "Tea": "Teh",
+    "open_now": "Buka Sekarang",
+    "closed_now": "Tutup",
+    "filter_open_only": "Hanya yang Buka",
+    "operating_hours_title": "Jam Buka",
+    "open_24_hours": "Buka 24 jam",
+    "closed_day": "Tutup",
+    "gps_disabled": "Silakan aktifkan layanan lokasi GPS di ponsel Anda!",
+    "location_permission_denied": "Izin lokasi ditolak, tidak dapat mengambil lokasi saat ini.",
+    "location_permission_permanently_denied": "Izin lokasi ditolak secara permanen. Harap aktifkan di pengaturan ponsel.",
+    "location_error": "Terjadi kesalahan saat mengambil lokasi: "
   },
   "Malay": {
     "hello": "Helo!",
@@ -445,7 +515,17 @@
     "Nuts_and_Seeds": "Kacang & Biji-bijian",
     "Bakery_and_Baking": "Roti & Pastri",
     "Oils_and_Fats": "Minyak & Lemak",
-    "Tea": "Teh"
+    "Tea": "Teh",
+    "open_now": "Dibuka Sekarang",
+    "closed_now": "Ditutup",
+    "filter_open_only": "Buka Sahaja",
+    "operating_hours_title": "Waktu Operasi",
+    "open_24_hours": "Buka 24 jam",
+    "closed_day": "Tutup",
+    "gps_disabled": "Sila aktifkan perkhidmatan lokasi GPS pada telefon anda!",
+    "location_permission_denied": "Kebenaran lokasi telah ditolak. Tidak dapat mendapatkan lokasi semasa.",
+    "location_permission_permanently_denied": "Kebenaran lokasi telah ditolak secara kekal. Sila dayakan dalam tetapan peranti.",
+    "location_error": "Ralat berlaku semasa mendapatkan lokasi: "
   },
   "Filipino": {
     "hello": "Kamusta!",
@@ -501,7 +581,17 @@
     "Nuts_and_Seeds": "Mga Nuts at Binhi",
     "Bakery_and_Baking": "Tinapay at Pagbe-bake",
     "Oils_and_Fats": "Mga Mantika at Taba",
-    "Tea": "Tsaa"
+    "Tea": "Tsaa",
+    "open_now": "Bukas Ngayon",
+    "closed_now": "Sarado",
+    "filter_open_only": "Bukas Lamang",
+    "operating_hours_title": "Oras ng Negosyo",
+    "open_24_hours": "Bukas nang 24 oras",
+    "closed_day": "Sarado",
+    "gps_disabled": "Paki-enable ang mga serbisyo ng lokasyon ng GPS sa iyong telepono!",
+    "location_permission_denied": "Tinanggihan ang pahintulot sa lokasyon, hindi makuha ang kasalukuyang lokasyon.",
+    "location_permission_permanently_denied": "Permanenteng tinanggihan ang pahintulot sa lokasyon. Paki-enable sa mga setting ng telepono.",
+    "location_error": "Nagkaroon ng error habang kinukuha ang lokasyon: "
   },
   "Spanish": {
     "hello": "¡Hola!",
@@ -557,7 +647,17 @@
     "Nuts_and_Seeds": "Frutos secos y semillas",
     "Bakery_and_Baking": "Panadería y repostería",
     "Oils_and_Fats": "Aceites y grasas",
-    "Tea": "Té"
+    "Tea": "Té",
+    "open_now": "Abierto ahora",
+    "closed_now": "Cerrado",
+    "filter_open_only": "Solo abiertos",
+    "operating_hours_title": "Horario",
+    "open_24_hours": "Abierto 24 horas",
+    "closed_day": "Cerrado",
+    "gps_disabled": "¡Por favor, activa los servicios de ubicación GPS en tu teléfono!",
+    "location_permission_denied": "Se denegó el permiso de ubicación, no se puede obtener la ubicación actual.",
+    "location_permission_permanently_denied": "El permiso de ubicación está denegado permanentemente. Actívalo en los ajustes.",
+    "location_error": "Ocurrió un error al obtener la ubicación: "
   },
   "French": {
     "hello": "Bonjour !",
@@ -613,7 +713,17 @@
     "Nuts_and_Seeds": "Fruits à coque et graines",
     "Bakery_and_Baking": "Boulangerie et pâtisserie",
     "Oils_and_Fats": "Huiles et graisses",
-    "Tea": "Thé"
+    "Tea": "Thé",
+    "open_now": "Ouvert",
+    "closed_now": "Fermé",
+    "filter_open_only": "Ouverts uniquement",
+    "operating_hours_title": "Horaires",
+    "open_24_hours": "Ouvert 24h/24",
+    "closed_day": "Fermé",
+    "gps_disabled": "Veuillez activer les services de localisation GPS sur votre téléphone !",
+    "location_permission_denied": "L'autorisation de localisation a été refusée, impossible d'obtenir la position actuelle.",
+    "location_permission_permanently_denied": "L'autorisation de localisation est définitivement refusée. Veuillez l'activer dans les paramètres.",
+    "location_error": "Une erreur s'est produite lors de la récupération de la position : "
   },
   "German": {
     "hello": "Hallo!",
@@ -669,7 +779,17 @@
     "Nuts_and_Seeds": "Nüsse & Samen",
     "Bakery_and_Baking": "Backwaren",
     "Oils_and_Fats": "Öle & Fette",
-    "Tea": "Tee"
+    "Tea": "Tee",
+    "open_now": "Jetzt geöffnet",
+    "closed_now": "Geschlossen",
+    "filter_open_only": "Nur geöffnete",
+    "operating_hours_title": "Öffnungszeiten",
+    "open_24_hours": "24 Stunden geöffnet",
+    "closed_day": "Ruhetag",
+    "gps_disabled": "Bitte aktivieren Sie die GPS-Standortdienste auf Ihrem Smartphone!",
+    "location_permission_denied": "Standortberechtigung wurde verweigert. Aktueller Standort kann nicht ermittelt werden.",
+    "location_permission_permanently_denied": "Standortberechtigung wurde dauerhaft verweigert. Bitte in den Geräteeinstellungen aktivieren.",
+    "location_error": "Fehler beim Abrufen des Standorts: "
   },
   "Hindi": {
     "hello": "नमस्ते!",
@@ -725,7 +845,17 @@
     "Nuts_and_Seeds": "नट्स और बीज",
     "Bakery_and_Baking": "बेकरी और बेकिंग",
     "Oils_and_Fats": "तेल और वसा",
-    "Tea": "चाय"
+    "Tea": "चाय",
+    "open_now": "अभी खुला है",
+    "closed_now": "बंद है",
+    "filter_open_only": "केवल खुले हुए",
+    "operating_hours_title": "खुलने का समय",
+    "open_24_hours": "24 घंटे खुला",
+    "closed_day": "बंद",
+    "gps_disabled": "कृपया अपने फ़ोन पर GPS स्थान सेवाएँ सक्षम करें!",
+    "location_permission_denied": "स्थान अनुमति अस्वीकार कर दी गई, वर्तमान स्थान प्राप्त करने में असमर्थ।",
+    "location_permission_permanently_denied": "स्थान अनुमति स्थायी रूप से अस्वीकार कर दी गई है। कृपया फ़ोन सेटिंग में सक्षम करें।",
+    "location_error": "स्थान प्राप्त करते समय एक त्रुटि हुई: "
   },
   "Myanmar": {
     "hello": "မင်္ဂလာပါ!",
@@ -781,6 +911,16 @@
     "Nuts_and_Seeds": "အခွံမာသီးနှင့် အစေ့အဆန်များ",
     "Bakery_and_Baking": "မုန့်ဖုတ်ပစ္စည်းများ",
     "Oils_and_Fats": "ဆီနှင့် အဆီများ",
-    "Tea": "လက်ဖက်ရည်"
+    "Tea": "လက်ဖက်ရည်",
+    "open_now": "ဖွင့်လှစ်ထားပါသည်",
+    "closed_now": "ပိတ်ထားပါသည်",
+    "filter_open_only": "ဖွင့်ထားသည်များသာ",
+    "operating_hours_title": "ဖွင့်ချိန်",
+    "open_24_hours": "၂၄ နာရီဖွင့်သည်",
+    "closed_day": "ပိတ်သည်",
+    "gps_disabled": "ကျေးဇူးပြု၍ သင့်ဖုန်းတွင် GPS တည်နေရာဝန်ဆောင်မှုကို ဖွင့်ပေးပါ!",
+    "location_permission_denied": "တည်နေရာခွင့်ပြုချက် ငြင်းပယ်ခံရသဖြင့် လက်ရှိတည်နေရာကို မရယူနိုင်ပါ။",
+    "location_permission_permanently_denied": "တည်နေရာခွင့်ပြုချက်ကို အပြီးတိုင် ငြင်းပယ်ထားသည်။ ဖုန်းဆက်တင်တွင် သွားရောက်ဖွင့်ပေးပါ။",
+    "location_error": "တည်နေရာ ရယူရာတွင် အမှားတစ်ခု ဖြစ်ပေါ်ခဲ့သည်: "
   }
 }
