@@ -7,7 +7,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart'; 
 import 'package:http/http.dart' as http; 
 
-// 🎯 重構 1：將原本的 ocrResult 改為更精準的 menuResult
 enum ScannerState { capture, confirm, menuResult, detail }
 
 class MenuScannerScreen extends StatefulWidget {
@@ -42,8 +41,6 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
   bool _supportFlash = true; 
 
   bool _isCameraInitializing = false;
-  
-  // 🎯 重構 2：將 _isOcrLoading 更名為 _isMenuAnalyzing
   bool _isMenuAnalyzing = false;
 
   String _selectedDish = "";
@@ -70,7 +67,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
     try {
       final String jsonContent = await DefaultAssetBundle.of(context).loadString('assets/lang/translations.json');
       final Map<String, dynamic> totalMap = json.decode(jsonContent);
-      if (totalMap.containsKey(_currentLanguage)) {
+      if (mounted && totalMap.containsKey(_currentLanguage)) {
         setState(() { _localizedStrings = totalMap[_currentLanguage]; });
       }
     } catch (e) {
@@ -195,7 +192,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
     } catch (e) { debugPrint("拍攝照片失敗: $e"); }
   }
 
-// ==================== 🧠 核心: Gemini 多模態菜單視覺分析 ====================
+  // ==================== 🧠 核心: Gemini 多模態菜單視覺分析 ====================
   Future<void> _analyzeMenuImage() async {
     if (_imageBytes == null) return;
     setState(() { _isMenuAnalyzing = true; });
@@ -203,121 +200,164 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
     try {
       final String base64Image = base64Encode(_imageBytes!);
       
-      final Uri url = Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.7-flash:generateContent?key=${MenuScannerScreen.geminiApiKey}');
+      final List<String> candidateModels = [
+        'gemini-2.0-flash',
+        'gemini-2.0-flash-lite',
+        'gemini-1.5-flash-latest',
+        'gemini-3.6-flash',
+      ];
 
-      final response = await http.post(
-        url,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          "contents": [
-            {
-              "parts": [
-                {
-                  "text": "You are an AI Dining Assistant. Analyze this menu image visually and perform a complete extraction and short description in one single step.\n\n"
-                           "Strict Instructions:\n"
-                           "1. Double-Column Scan: Scan systematically from left-to-right, top-to-bottom. Extract EVERY single eatable dish.\n"
-                           "2. Noise Filtering: Automatically IGNORE restaurant names, prices, checkboxes, etc.\n"
-                           "3. Menu Name Normalization: Correct characters into standard Traditional Chinese (Taiwan) names (e.g., '切仔蓮' -> '切仔麵', '紅油炒手' -> '紅油抄手').\n"
-                           "4. Short Description: For each dish, provide a concise description in '$_currentLanguage'.\n"
-                           "5. Crucial Speed Limit: Each description MUST be strictly under 10-12 words.\n"
-                           "6. Never output any Simplified Chinese characters.\n"
-                           "7. If the image is too blurry, unreadable, or not a menu, return an empty items array."
-                },
-                {"inlineData": {"mimeType": "image/jpeg", "data": base64Image}}
-              ]
-            }
-          ],
-          "generationConfig": {
-            "responseMimeType": "application/json",
-            "responseSchema": {
-              "type": "OBJECT",
-              "properties": {
-                "items": {
-                  "type": "ARRAY",
-                  "items": {
+      http.Response? response;
+      String lastErrorMessage = '';
+
+      for (String model in candidateModels) {
+        final Uri url = Uri.parse(
+          'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=${MenuScannerScreen.geminiApiKey}',
+        );
+
+        int retryCount = 0;
+        const int maxRetries = 2;
+
+        while (retryCount <= maxRetries) {
+          try {
+            response = await http.post(
+              url,
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                "contents": [
+                  {
+                    "parts": [
+                      {
+                        "text": "You are an AI Dining Assistant. Analyze this menu image visually and perform a complete extraction and short description in one single step.\n\n"
+                                "Strict Instructions:\n"
+                                "1. Double-Column Scan: Scan systematically from left-to-right, top-to-bottom. Extract EVERY single eatable dish.\n"
+                                "2. Noise Filtering: Automatically IGNORE restaurant names, prices, checkboxes, etc.\n"
+                                "3. Menu Name Normalization: Correct characters into standard Traditional Chinese (Taiwan) names.\n"
+                                "4. Short Description: For each dish, provide a concise description in '$_currentLanguage'.\n"
+                                "5. Crucial Speed Limit: Each description MUST be strictly under 10-12 words.\n"
+                                "6. Never output any Simplified Chinese characters.\n"
+                                "7. If the image is too blurry, unreadable, or not a menu, return an empty items array."
+                      },
+                      {"inlineData": {"mimeType": "image/jpeg", "data": base64Image}}
+                    ]
+                  }
+                ],
+                "generationConfig": {
+                  "responseMimeType": "application/json",
+                  "responseSchema": {
                     "type": "OBJECT",
                     "properties": {
-                      "original_name": {"type": "STRING"},
-                      "description": {"type": "STRING"}
+                      "items": {
+                        "type": "ARRAY",
+                        "items": {
+                          "type": "OBJECT",
+                          "properties": {
+                            "original_name": {"type": "STRING"},
+                            "description": {"type": "STRING"}
+                          },
+                          "required": ["original_name", "description"]
+                        }
+                      }
                     },
-                    "required": ["original_name", "description"]
+                    "required": ["items"]
                   }
                 }
-              },
-              "required": ["items"]
+              }),
+            ).timeout(const Duration(seconds: 40));
+
+            if (response.statusCode == 200) break;
+
+            if (response.statusCode == 503) {
+              retryCount++;
+              debugPrint("⚠️ 視覺辨識模型 $model 遇 503 負載過高，等待重試第 $retryCount 次...");
+              await Future.delayed(Duration(milliseconds: 2000 * retryCount));
+              continue;
             }
+
+            lastErrorMessage = "${response.statusCode} - ${response.body}";
+            break;
+          } catch (netErr) {
+            lastErrorMessage = netErr.toString();
+            retryCount++;
+            await Future.delayed(const Duration(milliseconds: 1000));
           }
-        }),
-      ).timeout(const Duration(seconds: 40));
-
-      if (response.statusCode == 200) {
-        final Map<String, dynamic> responseData = jsonDecode(utf8.decode(response.bodyBytes));
-        final candidates = responseData['candidates'] as List<dynamic>?;
-        
-        if (candidates == null || candidates.isEmpty) {
-          throw Exception("無法從圖片辨識出菜色內容");
-        }
-        
-        final parts = candidates[0]['content']?['parts'] as List<dynamic>?;
-        if (parts == null || parts.isEmpty) {
-          throw Exception("AI 未能產出有效文字");
         }
 
-        final String contentJsonStr = parts[0]['text'] ?? '{}';
-        final Map<String, dynamic> aiParsed = jsonDecode(contentJsonStr);
-        final List<dynamic> menuItems = aiParsed['items'] ?? [];
+        if (response != null && response.statusCode == 200) {
+          debugPrint("✅ 視覺辨識成功使用模型: $model");
+          break;
+        }
+      }
 
-        List<String> tempDishes = [];
-        Map<String, String> tempDescriptions = {};
-        Map<String, bool> tempDbStatus = {};
-        Map<String, List<dynamic>> tempDbIngredients = {}; 
+      if (response == null || response.statusCode != 200) {
+        throw Exception("API 連線錯誤: $lastErrorMessage");
+      }
 
-        int itemIndex = 0;
-        for (var item in menuItems) {
-          String original = (item['original_name'] ?? '').toString().trim();
-          String desc = (item['description'] ?? '').toString().trim();
+      final Map<String, dynamic> responseData = jsonDecode(utf8.decode(response.bodyBytes));
+      final candidates = responseData['candidates'] as List<dynamic>?;
+      
+      if (candidates == null || candidates.isEmpty) {
+        throw Exception("無法從圖片辨識出菜色內容");
+      }
+      
+      final parts = candidates[0]['content']?['parts'] as List<dynamic>?;
+      if (parts == null || parts.isEmpty) {
+        throw Exception("AI 未能產出有效文字");
+      }
+
+      final String contentJsonStr = parts[0]['text'] ?? '{}';
+      final Map<String, dynamic> aiParsed = jsonDecode(contentJsonStr);
+      final List<dynamic> menuItems = aiParsed['items'] ?? [];
+
+      List<String> tempDishes = [];
+      Map<String, String> tempDescriptions = {};
+      Map<String, bool> tempDbStatus = {};
+      Map<String, List<dynamic>> tempDbIngredients = {}; 
+
+      int itemIndex = 0;
+      for (var item in menuItems) {
+        String original = (item['original_name'] ?? '').toString().trim();
+        String desc = (item['description'] ?? '').toString().trim();
+        
+        if (original.isNotEmpty && original != "無" && original != "None") {
+          String letterLabel = String.fromCharCode(65 + (itemIndex % 26));
+          if (itemIndex >= 26) {
+            letterLabel = "${String.fromCharCode(65 + (itemIndex ~/ 26 - 1))}$letterLabel";
+          }
+          final String labeledDishName = "$letterLabel. $original";
+
+          tempDishes.add(labeledDishName);
+          tempDescriptions[labeledDishName] = desc;
           
-          if (original.isNotEmpty && original != "無" && original != "None") {
-            String letterLabel = String.fromCharCode(65 + (itemIndex % 26));
-            if (itemIndex >= 26) {
-              letterLabel = "${String.fromCharCode(65 + (itemIndex ~/ 26 - 1))}$letterLabel";
-            }
-            final String labeledDishName = "$letterLabel. $original";
-
-            tempDishes.add(labeledDishName);
-            tempDescriptions[labeledDishName] = desc;
+          try {
+            final dishQuery = await FirebaseFirestore.instance
+                .collection('dish')
+                .where('name_zh', isEqualTo: original)
+                .get();
             
-            try {
-              final dishQuery = await FirebaseFirestore.instance
-                  .collection('dish')
-                  .where('name_zh', isEqualTo: original)
-                  .get();
-              
-              bool exists = dishQuery.docs.isNotEmpty;
-              tempDbStatus[labeledDishName] = exists;
-              if (exists) {
-                final dishData = dishQuery.docs.first.data();
-                tempDbIngredients[labeledDishName] = dishData['ingredients'] ?? [];
-              }
-            } catch (dbError) {
-              tempDbStatus[labeledDishName] = false;
+            bool exists = dishQuery.docs.isNotEmpty;
+            tempDbStatus[labeledDishName] = exists;
+            if (exists) {
+              final dishData = dishQuery.docs.first.data();
+              tempDbIngredients[labeledDishName] = dishData['ingredients'] ?? [];
             }
-
-            itemIndex++;
+          } catch (dbError) {
+            tempDbStatus[labeledDishName] = false;
           }
-        }
 
+          itemIndex++;
+        }
+      }
+
+      if (mounted) {
         setState(() {
           _dishes = tempDishes;
           _dishDescriptions = tempDescriptions;
           _dishInDatabase = tempDbStatus; 
           _databaseDishIngredients = tempDbIngredients; 
           _selectedDish = ""; 
-          _currentState = ScannerState.menuResult; // 成功進入結果頁
+          _currentState = ScannerState.menuResult;
         });
-      } else {
-        debugPrint("❌ Gemini API 伺服器錯誤: ${response.statusCode} - ${response.body}");
-        throw Exception("API 連線錯誤 (${response.statusCode})");
       }
     } catch (e) {
       debugPrint("❌ Gemini 視覺分析或資料庫比對異常: $e");
@@ -327,10 +367,17 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
           _dishDescriptions = {};
           _dishInDatabase = {};
           _databaseDishIngredients = {};
-          _currentState = ScannerState.menuResult; // 🌟 發生錯誤時切換到結果頁，顯示「未偵測到菜色」與「重新拍攝」按鈕！
+          _currentState = ScannerState.menuResult;
         });
 
-
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("${_t('analysis_failed')}: 伺服器目前繁忙，請稍後再試。"),
+            backgroundColor: const Color(0xFFD33925),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 4),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() { _isMenuAnalyzing = false; });
@@ -500,7 +547,6 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
     );
   }
 
-  // 🎯 重構 4：將 _buildOcrResultScreen 更名為 _buildMenuResultScreen
   Widget _buildMenuResultScreen({required bool showDetail}) {
     return Column(
       children: [
@@ -570,7 +616,6 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          // 🌟 左側改為 Column：菜名在上、未建檔標籤在下，徹底釋放寬度
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -592,8 +637,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
                                     decoration: BoxDecoration(
                                       color: const Color(0xFFFFF1F0),
                                       borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(color: const Color(0xFFFFA39E)),
-                                    ),
+                                      border: Border.all(color: const Color(0xFFFFA39E))),
                                     child: Text(
                                       _t('not_in_db'),
                                       style: const TextStyle(
@@ -608,7 +652,6 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
                             ),
                           ),
                           const SizedBox(width: 10),
-                          // 🌟 右側詳細按鈕微調 Padding，避免過寬佔用畫面
                           GestureDetector(
                             onTap: () {
                               setState(() {
