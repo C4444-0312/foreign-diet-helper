@@ -1,11 +1,10 @@
 import 'dart:convert';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
-import 'menu_scanner_screen.dart'; // 引入以讀取共享的 geminiApiKey
+import 'menu_scanner_screen.dart';
 import '../utils/language_helper.dart';
 
 class AiFoodAdviserScreen extends StatefulWidget {
@@ -37,10 +36,17 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
   Map<String, dynamic> _localizedStrings = {};
 
   bool _isAnalyzing = false;
-  List<Map<String, dynamic>> _messages = [];
+  final List<Map<String, dynamic>> _messages = [];
 
-  List<String> _cachedFavorites = [];
-  List<String> _cachedHated = [];
+  final List<String> _cachedFavorites = [];
+  final List<String> _cachedHated = [];
+
+  static const List<String> _candidateModels = [
+    'gemini-3.6-flash',
+    'gemini-3.7-flash',
+    'gemini-2.0-flash',
+    'gemini-2.0-flash-lite',
+  ];
 
   @override
   void initState() {
@@ -94,8 +100,49 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
     }
   }
 
-  String _t(String key) {
-    return _localizedStrings[key] ?? key;
+  String _t(String key) => _localizedStrings[key] ?? key;
+
+  Future<String> _callGeminiApi(Map<String, dynamic> requestBody, {int timeoutSec = 35}) async {
+    String lastErrorMessage = '';
+
+    for (String model in _candidateModels) {
+      final Uri url = Uri.parse(
+        'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=${MenuScannerScreen.geminiApiKey}',
+      );
+
+      for (int retry = 0; retry <= 2; retry++) {
+        try {
+          final response = await http.post(
+            url,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(requestBody),
+          ).timeout(Duration(seconds: timeoutSec));
+
+          if (response.statusCode == 200) {
+            final Map<String, dynamic> data = jsonDecode(utf8.decode(response.bodyBytes));
+            final candidates = data['candidates'] as List<dynamic>?;
+            if (candidates != null && candidates.isNotEmpty) {
+              final text = candidates[0]['content']?['parts']?[0]?['text'];
+              if (text != null) return text.toString().trim();
+            }
+            throw Exception("AI 未能產出有效文字");
+          }
+
+          if (response.statusCode == 503) {
+            debugPrint("⚠️ 模型 $model 遇到 503，等待 ${2000 * (retry + 1)}ms 後重試...");
+            await Future.delayed(Duration(milliseconds: 2000 * (retry + 1)));
+            continue;
+          }
+
+          lastErrorMessage = "${response.statusCode} -${response.body}";
+          break;
+        } catch (e) {
+          lastErrorMessage = e.toString();
+          await Future.delayed(const Duration(milliseconds: 1000));
+        }
+      }
+    }
+    throw Exception("所有候選模型連線失敗: $lastErrorMessage");
   }
 
   Future<void> _preloadUserPreferences() async {
@@ -105,7 +152,7 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
 
       final ingSnapshot = await FirebaseFirestore.instance.collection('ingredient').get();
       final Map<String, Map<String, dynamic>> ingredientLookup = {
-        for (var doc in ingSnapshot.docs) doc.id: doc.data() as Map<String, dynamic>
+        for (var doc in ingSnapshot.docs) doc.id: doc.data()
       };
 
       final prefSnapshot = await FirebaseFirestore.instance
@@ -119,14 +166,9 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
         final String type = data['preference_type'] ?? '';
 
         if (ingredientLookup.containsKey(ingId)) {
-          final ingData = ingredientLookup[ingId]!;
-          final String name = LanguageHelper.getIngredientName(ingData, _currentLanguage);
-          
-          if (type == 'favorite') {
-            _cachedFavorites.add(name);
-          } else if (type == 'hated') {
-            _cachedHated.add(name);
-          }
+          final String name = LanguageHelper.getIngredientName(ingredientLookup[ingId]!, _currentLanguage);
+          if (type == 'favorite') _cachedFavorites.add(name);
+          if (type == 'hated') _cachedHated.add(name);
         }
       }
     } catch (e) {
@@ -145,7 +187,7 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
 
       final ingSnapshot = await FirebaseFirestore.instance.collection('ingredient').get();
       final Map<String, Map<String, dynamic>> ingredientLookup = {
-        for (var doc in ingSnapshot.docs) doc.id: doc.data() as Map<String, dynamic>
+        for (var doc in ingSnapshot.docs) doc.id: doc.data()
       };
 
       final prefSnapshot = await FirebaseFirestore.instance
@@ -162,14 +204,9 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
         final String type = data['preference_type'] ?? '';
 
         if (ingredientLookup.containsKey(ingId)) {
-          final ingData = ingredientLookup[ingId]!;
-          final String name = LanguageHelper.getIngredientName(ingData, _currentLanguage);
-          
-          if (type == 'favorite') {
-            _cachedFavorites.add(name);
-          } else if (type == 'hated') {
-            _cachedHated.add(name);
-          }
+          final String name = LanguageHelper.getIngredientName(ingredientLookup[ingId]!, _currentLanguage);
+          if (type == 'favorite') _cachedFavorites.add(name);
+          if (type == 'hated') _cachedHated.add(name);
         }
       }
 
@@ -189,7 +226,7 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
 
           dishesPromptList.add('- "$dish" (Verified in Database. Exact ingredients: ${ingNames.join(', ')})');
         } else {
-          dishesPromptList.add('- "$dish" (NOT in Database. AI must predict its ingredients based on standard Taiwanese culinary tradition.)');
+          dishesPromptList.add('- "$dish" (NOT in Database. Predict standard ingredients)');
         }
       }
 
@@ -197,124 +234,72 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
 You are an AI Dining Assistant. The user's interface language is "$_currentLanguage".
 The user has the following food preferences:
 - Favorite Ingredients: ${_cachedFavorites.isEmpty ? 'None' : _cachedFavorites.join(', ')}
-- Hated / Allergic Ingredients: ${_cachedHated.isEmpty ? 'None' : _cachedHated.join(', ')}
+- Hated Ingredients: ${_cachedHated.isEmpty ? 'None' : _cachedHated.join(', ')}
 
-Please perform a personalized ingredient safety check on the following scanned dishes:
+Please evaluate the following dishes based ONLY on the user's taste and favorite/hated food preferences:
 ${dishesPromptList.join('\n')}
 
 Strict Instructions:
-1. Match Percentage (0-100%): Calculate a compatibility score. If a dish contains any hated ingredients, drop the score significantly.
-2. Ingredients Summary: Briefly list the key ingredients in the user's preferred language.
-3. Warning message: If dangerous, write a clear warning (e.g., 'Contains Peanuts!'). Otherwise, keep it empty.
+1. STRICT GUARDRAIL: DO NOT mention food allergies, allergic reactions, medical restrictions, or guarantee that food is 100% safe. Focus strictly on culinary match, flavor profiles, and preference compatibility.
+2. Match Percentage (0-100%): Calculate match score. If a dish contains any hated ingredient, drop score significantly.
+3. Ingredients Summary: Briefly list key ingredients in the user's preferred language.
+4. Warning message: If it contains hated ingredients, state so politely (e.g., 'Contains Peanuts'). Otherwise, leave empty.
 
-You MUST strictly output a JSON object with this exact schema:
+Output exact JSON schema:
 {
-  "analysis_intro": "Write a warm, appetizing 2-sentence menu overview analyzing their options based on their likes and dislikes.",
+  "analysis_intro": "2-sentence menu overview analyzing options based on likes/dislikes.",
   "recommendations": [
-    {"dish_name": "Dish name", "match_percentage": 95, "ingredients_summary": "Ingredients list", "warning_msg": "Warning text if any"}
+    {"dish_name": "Dish name", "match_percentage": 95, "ingredients_summary": "Ingredients list", "warning_msg": "Note if contains hated ingredients"}
   ]
 }
 """;
 
-      final List<String> candidateModels = [
-        'gemini-2.0-flash',
-        'gemini-2.0-flash-lite',
-        'gemini-1.5-flash-latest',
-        'gemini-3.6-flash',
-      ];
-
-      http.Response? response;
-      String lastErrorMessage = '';
-
-      for (String model in candidateModels) {
-        final Uri url = Uri.parse(
-          'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=${MenuScannerScreen.geminiApiKey}',
-        );
-
-        int retryCount = 0;
-        const int maxRetries = 2;
-
-        while (retryCount <= maxRetries) {
-          try {
-            response = await http.post(
-              url,
-              headers: {'Content-Type': 'application/json'},
-              body: jsonEncode({
-                "contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {
-                  "responseMimeType": "application/json",
-                  "responseSchema": {
-                    "type": "OBJECT",
-                    "properties": {
-                      "analysis_intro": {"type": "STRING"},
-                      "recommendations": {
-                        "type": "ARRAY",
-                        "items": {
-                          "type": "OBJECT",
-                          "properties": {
-                            "dish_name": {"type": "STRING"},
-                            "match_percentage": {"type": "INTEGER"},
-                            "ingredients_summary": {"type": "STRING"},
-                            "warning_msg": {"type": "STRING"}
-                          },
-                          "required": ["dish_name", "match_percentage", "ingredients_summary", "warning_msg"]
-                        }
-                      }
-                    },
-                    "required": ["analysis_intro", "recommendations"]
-                  }
+      final String rawJsonText = await _callGeminiApi({
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+          "responseMimeType": "application/json",
+          "responseSchema": {
+            "type": "OBJECT",
+            "properties": {
+              "analysis_intro": {"type": "STRING"},
+              "recommendations": {
+                "type": "ARRAY",
+                "items": {
+                  "type": "OBJECT",
+                  "properties": {
+                    "dish_name": {"type": "STRING"},
+                    "match_percentage": {"type": "INTEGER"},
+                    "ingredients_summary": {"type": "STRING"},
+                    "warning_msg": {"type": "STRING"}
+                  },
+                  "required": ["dish_name", "match_percentage", "ingredients_summary", "warning_msg"]
                 }
-              }),
-            ).timeout(const Duration(seconds: 40));
-
-            if (response.statusCode == 200) break;
-
-            if (response.statusCode == 503) {
-              retryCount++;
-              debugPrint("⚠️ 菜單分析模型 $model 遇 503 負載過高，等待重試第 $retryCount 次...");
-              await Future.delayed(Duration(milliseconds: 2000 * retryCount));
-              continue;
-            }
-
-            lastErrorMessage = "${response.statusCode} -${response.body}";
-            break;
-          } catch (netErr) {
-            lastErrorMessage = netErr.toString();
-            retryCount++;
-            await Future.delayed(const Duration(milliseconds: 1000));
+              }
+            },
+            "required": ["analysis_intro", "recommendations"]
           }
         }
+      });
 
-        if (response != null && response.statusCode == 200) {
-          debugPrint("✅ 菜單分析成功使用模型: $model");
-          break;
-        }
+      String cleanedJson = rawJsonText;
+      if (cleanedJson.startsWith("```")) {
+        cleanedJson = cleanedJson.replaceAll(RegExp(r'^```json\s*|```$'), '');
       }
 
-      if (response == null || response.statusCode != 200) {
-        throw Exception("API 連線錯誤: $lastErrorMessage");
-      }
+      final Map<String, dynamic> parsedResult = jsonDecode(cleanedJson.trim());
 
-      final Map<String, dynamic> responseData = jsonDecode(utf8.decode(response.bodyBytes));
-      final candidates = responseData['candidates'] as List<dynamic>?;
-      if (candidates == null || candidates.isEmpty) throw Exception("無有效 AI 回應");
-
-      String contentStr = candidates[0]['content']['parts'][0]['text'].toString().trim();
-
-      if (contentStr.startsWith("```")) {
-        contentStr = contentStr.replaceAll(RegExp(r'^```json\s*|```$'), '');
-      }
-
-      final Map<String, dynamic> parsedResult = jsonDecode(contentStr.trim());
+      final String rawIntro = (parsedResult['analysis_intro'] ?? '').toString().trim();
+      final String letterHint = _t('ask_dish_by_letter_hint');
+      final String fullIntro = rawIntro.isNotEmpty ? "$rawIntro\n\n$letterHint" : letterHint;
 
       if (mounted) {
         setState(() {
           _messages.add({
-            "text": "Please analyze this scanned menu for me based on my allergy and food preferences.",
+            "text": "Please analyze this scanned menu for me based on my food preferences.",
             "isUser": true,
           });
           _messages.add({
-            "text": parsedResult['analysis_intro'] ?? '',
+            "text": fullIntro,
             "isUser": false,
             "isAnalysis": true,
             "recommendations": parsedResult['recommendations'] ?? [],
@@ -338,7 +323,7 @@ You MUST strictly output a JSON object with this exact schema:
     }
   }
 
-  // ==================== 🧠 核心 2: 擁有完整對話記憶的手動對話 ====================
+  // ==================== 🧠 核心 2: 手動多輪對話 ====================
   Future<void> _runManualChatAnalysis(String userText) async {
     if (_cachedFavorites.isEmpty && _cachedHated.isEmpty) {
       await _preloadUserPreferences();
@@ -349,7 +334,7 @@ You MUST strictly output a JSON object with this exact schema:
       if (widget.scannedDishes != null && widget.scannedDishes!.isNotEmpty) {
         final ingSnap = await FirebaseFirestore.instance.collection('ingredient').get();
         for (var doc in ingSnap.docs) {
-          ingredientLookup[doc.id] = doc.data() as Map<String, dynamic>;
+          ingredientLookup[doc.id] = doc.data();
         }
       }
 
@@ -357,10 +342,10 @@ You MUST strictly output a JSON object with this exact schema:
       systemContext.writeln('You are an AI Food Advisor. The user\'s interface language is "$_currentLanguage".');
       systemContext.writeln('User Preferences:');
       systemContext.writeln('- Favorites: ${_cachedFavorites.isEmpty ? 'None' : _cachedFavorites.join(', ')}');
-      systemContext.writeln('- Hated/Allergic: ${_cachedHated.isEmpty ? 'None' : _cachedHated.join(', ')}');
+      systemContext.writeln('- Hated Ingredients: ${_cachedHated.isEmpty ? 'None' : _cachedHated.join(', ')}');
 
       if (widget.scannedDishes != null && widget.scannedDishes!.isNotEmpty) {
-        systemContext.writeln('\nCURRENT SCANNED MENU DISHES IN THIS SESSION:');
+        systemContext.writeln('\nCURRENT SCANNED MENU DISHES:');
         for (var dish in widget.scannedDishes!) {
           final bool inDb = widget.dishInDatabase?[dish] ?? false;
           if (inDb) {
@@ -374,19 +359,20 @@ You MUST strictly output a JSON object with this exact schema:
               return e.toString();
             }).where((name) => name.isNotEmpty).toList();
 
-            systemContext.writeln('- "$dish": Exact ingredients = ${ingNames.join(', ')}');
+            systemContext.writeln('- "$dish": Verified ingredients = ${ingNames.join(', ')}');
           } else {
             systemContext.writeln('- "$dish": (Not in DB, predict standard ingredients)');
           }
         }
       }
-      systemContext.writeln('''
 
-STRICT INSTRUCTIONS FOR MANUAL CHAT:
-1. STRICT RELEVANCE GUARDRAIL: If the user's question is NOT related to food, dishes, cooking, nutrition, or dining safety, politely refuse to answer in "$_currentLanguage".
-2. CONTEXT MEMORY (CRITICAL): Use the scanned menu dishes and past conversation history provided below to answer follow-up questions accurately (e.g., "Which dish keeps me full longer?", "Tell me more about Dish A").
-3. ALWAYS respond in the user's interface language: "$_currentLanguage".
-4. Output standard conversational plain text responses. Do NOT output JSON. Keep the answer concise (under 3-4 sentences).
+      systemContext.writeln('''
+STRICT INSTRUCTIONS:
+1. STRICT ALLERGY / SAFETY GUARDRAIL: Under NO circumstances should you mention "allergies", "allergic reactions", "medical safety", or state that a dish is "100% safe to eat/order without worry" (because restaurant preparation may vary). Base all feedback purely on user taste preferences (likes, dislikes, flavors, portion, texture).
+2. RELEVANCE: If the query is not related to food, cooking, nutrition, or dining, politely refuse in "$_currentLanguage".
+3. CONTEXT MEMORY: Use scanned dishes & history to answer follow-up questions accurately.
+4. Always respond in "$_currentLanguage".
+5. Output plain text under 3-4 sentences.
 ''');
 
       final List<Map<String, dynamic>> apiContents = [];
@@ -397,11 +383,8 @@ STRICT INSTRUCTIONS FOR MANUAL CHAT:
           final StringBuffer analysisText = StringBuffer();
           analysisText.writeln(msg['text'] ?? '');
           final recs = msg['recommendations'] as List<dynamic>? ?? [];
-          if (recs.isNotEmpty) {
-            analysisText.writeln("Analyzed Dishes Details:");
-            for (var r in recs) {
-              analysisText.writeln('- Dish: ${r['dish_name']}, Match: ${r['match_percentage']}%, Ingredients: ${r['ingredients_summary']}, Warning: ${r['warning_msg']}');
-            }
+          for (var r in recs) {
+            analysisText.writeln('- ${r['dish_name']}: ${r['match_percentage']}%, ${r['ingredients_summary']}, Warning: ${r['warning_msg']}');
           }
           apiContents.add({
             "role": role,
@@ -415,70 +398,12 @@ STRICT INSTRUCTIONS FOR MANUAL CHAT:
         }
       }
 
-      final List<String> candidateModels = [
-        'gemini-2.0-flash',
-        'gemini-2.0-flash-lite',
-        'gemini-1.5-flash-latest',
-        'gemini-3.6-flash',
-      ];
-
-      http.Response? response;
-      String lastErrorMessage = '';
-
-      for (String model in candidateModels) {
-        final Uri url = Uri.parse(
-          'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=${MenuScannerScreen.geminiApiKey}',
-        );
-
-        int retryCount = 0;
-        const int maxRetries = 2;
-
-        while (retryCount <= maxRetries) {
-          try {
-            response = await http.post(
-              url,
-              headers: {'Content-Type': 'application/json'},
-              body: jsonEncode({
-                "system_instruction": {
-                  "parts": [{"text": systemContext.toString()}]
-                },
-                "contents": apiContents,
-              }),
-            ).timeout(const Duration(seconds: 30));
-
-            if (response.statusCode == 200) break;
-
-            if (response.statusCode == 503) {
-              retryCount++;
-              debugPrint("⚠️ 手動聊天模型 $model 遇 503 負載過高，等待重試第 $retryCount 次...");
-              await Future.delayed(Duration(milliseconds: 2000 * retryCount));
-              continue;
-            }
-
-            lastErrorMessage = "${response.statusCode} - ${response.body}";
-            break;
-          } catch (netErr) {
-            lastErrorMessage = netErr.toString();
-            retryCount++;
-            await Future.delayed(const Duration(milliseconds: 1000));
-          }
-        }
-
-        if (response != null && response.statusCode == 200) {
-          debugPrint("✅ 手動對話成功使用模型: $model");
-          break;
-        }
-      }
-
-      if (response == null || response.statusCode != 200) {
-        throw Exception("API 連線錯誤: $lastErrorMessage");
-      }
-
-      final Map<String, dynamic> responseData = jsonDecode(utf8.decode(response.bodyBytes));
-      final candidates = responseData['candidates'] as List<dynamic>?;
-      if (candidates == null || candidates.isEmpty) throw Exception("無有效 AI 回應");
-
-      final String replyText = candidates[0]['content']['parts'][0]['text'];
+      final String replyText = await _callGeminiApi({
+        "system_instruction": {
+          "parts": [{"text": systemContext.toString()}]
+        },
+        "contents": apiContents,
+      }, timeoutSec: 30);
 
       if (mounted) {
         setState(() {
