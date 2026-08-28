@@ -51,6 +51,13 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
   Map<String, dynamic> _localizedStrings = {};
   Map<String, bool> _dishInDatabase = {}; 
 
+  static const List<String> _candidateModels = [
+    'gemini-3.6-flash',
+    'gemini-3.7-flash',
+    'gemini-2.0-flash',
+    'gemini-2.0-flash-lite',
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -75,9 +82,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
     }
   }
 
-  String _t(String key) {
-    return _localizedStrings[key] ?? key;
-  }
+  String _t(String key) => _localizedStrings[key] ?? key;
 
   @override
   void didUpdateWidget(covariant MenuScannerScreen oldWidget) {
@@ -92,8 +97,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
   }
 
   Future<void> _initializeCamera() async {
-    if (!widget.isActive) return;
-    if (_isCameraInitializing) return;
+    if (!widget.isActive || _isCameraInitializing) return;
     if (_cameraController != null && _cameraController!.value.isInitialized) return;
 
     setState(() { _isCameraInitializing = true; });
@@ -115,14 +119,19 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
         await controller.initialize();
 
         if (!mounted || !widget.isActive || _currentState != ScannerState.capture) {
-          await controller.dispose(); _cameraController = null;
+          await controller.dispose();
+          _cameraController = null;
           setState(() { _isCameraInitializing = false; });
           return;
         }
 
         try {
-          await controller.setFlashMode(FlashMode.off); _isFlashOn = false; _supportFlash = true;
-        } catch (_) { _supportFlash = false; }
+          await controller.setFlashMode(FlashMode.off);
+          _isFlashOn = false;
+          _supportFlash = true;
+        } catch (_) {
+          _supportFlash = false;
+        }
 
         setState(() { _isCameraInitialized = true; });
       }
@@ -135,7 +144,8 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
 
   Future<void> _deinitializeCamera() async {
     if (_cameraController != null) {
-      final controller = _cameraController; _cameraController = null; 
+      final controller = _cameraController;
+      _cameraController = null; 
       if (mounted) setState(() { _isCameraInitialized = false; });
       await controller!.dispose();
     }
@@ -192,7 +202,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
     } catch (e) { debugPrint("拍攝照片失敗: $e"); }
   }
 
-  // ==================== 🧠 核心: Gemini 多模態菜單視覺分析 ====================
+  // ==================== 🧠 核心: Gemini 多模態視覺分析（優化調用與快取查詢）====================
   Future<void> _analyzeMenuImage() async {
     if (_imageBytes == null) return;
     setState(() { _isMenuAnalyzing = true; });
@@ -200,77 +210,68 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
     try {
       final String base64Image = base64Encode(_imageBytes!);
       
-      final List<String> candidateModels = [
-        'gemini-2.0-flash',
-        'gemini-2.0-flash-lite',
-        'gemini-1.5-flash-latest',
-        'gemini-3.6-flash',
-      ];
+      final Map<String, dynamic> requestPayload = {
+        "contents": [
+          {
+            "parts": [
+              {
+                "text": "You are an AI Dining Assistant. Analyze this menu image visually and perform a complete extraction and short description in one single step.\n\n"
+                        "Strict Instructions:\n"
+                        "1. Double-Column Scan: Scan systematically from left-to-right, top-to-bottom. Extract EVERY single eatable dish.\n"
+                        "2. Noise Filtering: Automatically IGNORE restaurant names, prices, checkboxes, etc.\n"
+                        "3. Menu Name Normalization: Correct characters into standard Traditional Chinese (Taiwan) names.\n"
+                        "4. Short Description: For each dish, provide a concise description in '$_currentLanguage'.\n"
+                        "5. Crucial Speed Limit: Each description MUST be strictly under 10-12 words.\n"
+                        "6. Never output any Simplified Chinese characters.\n"
+                        "7. If the image is too blurry, unreadable, or not a menu, return an empty items array."
+              },
+              {"inlineData": {"mimeType": "image/jpeg", "data": base64Image}}
+            ]
+          }
+        ],
+        "generationConfig": {
+          "responseMimeType": "application/json",
+          "responseSchema": {
+            "type": "OBJECT",
+            "properties": {
+              "items": {
+                "type": "ARRAY",
+                "items": {
+                  "type": "OBJECT",
+                  "properties": {
+                    "original_name": {"type": "STRING"},
+                    "description": {"type": "STRING"}
+                  },
+                  "required": ["original_name", "description"]
+                }
+              }
+            },
+            "required": ["items"]
+          }
+        }
+      };
 
       http.Response? response;
       String lastErrorMessage = '';
 
-      for (String model in candidateModels) {
+      for (String model in _candidateModels) {
         final Uri url = Uri.parse(
           'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=${MenuScannerScreen.geminiApiKey}',
         );
 
-        int retryCount = 0;
-        const int maxRetries = 2;
-
-        while (retryCount <= maxRetries) {
+        for (int retry = 0; retry <= 2; retry++) {
           try {
             response = await http.post(
               url,
               headers: {'Content-Type': 'application/json'},
-              body: jsonEncode({
-                "contents": [
-                  {
-                    "parts": [
-                      {
-                        "text": "You are an AI Dining Assistant. Analyze this menu image visually and perform a complete extraction and short description in one single step.\n\n"
-                                "Strict Instructions:\n"
-                                "1. Double-Column Scan: Scan systematically from left-to-right, top-to-bottom. Extract EVERY single eatable dish.\n"
-                                "2. Noise Filtering: Automatically IGNORE restaurant names, prices, checkboxes, etc.\n"
-                                "3. Menu Name Normalization: Correct characters into standard Traditional Chinese (Taiwan) names.\n"
-                                "4. Short Description: For each dish, provide a concise description in '$_currentLanguage'.\n"
-                                "5. Crucial Speed Limit: Each description MUST be strictly under 10-12 words.\n"
-                                "6. Never output any Simplified Chinese characters.\n"
-                                "7. If the image is too blurry, unreadable, or not a menu, return an empty items array."
-                      },
-                      {"inlineData": {"mimeType": "image/jpeg", "data": base64Image}}
-                    ]
-                  }
-                ],
-                "generationConfig": {
-                  "responseMimeType": "application/json",
-                  "responseSchema": {
-                    "type": "OBJECT",
-                    "properties": {
-                      "items": {
-                        "type": "ARRAY",
-                        "items": {
-                          "type": "OBJECT",
-                          "properties": {
-                            "original_name": {"type": "STRING"},
-                            "description": {"type": "STRING"}
-                          },
-                          "required": ["original_name", "description"]
-                        }
-                      }
-                    },
-                    "required": ["items"]
-                  }
-                }
-              }),
+              body: jsonEncode(requestPayload),
             ).timeout(const Duration(seconds: 40));
 
             if (response.statusCode == 200) break;
 
             if (response.statusCode == 503) {
-              retryCount++;
-              debugPrint("⚠️ 視覺辨識模型 $model 遇 503 負載過高，等待重試第 $retryCount 次...");
-              await Future.delayed(Duration(milliseconds: 2000 * retryCount));
+              debugPrint("⚠️ 模型 $model 遇 503，等待 ${2000 * (retry + 1)}ms 重試...");
+              await Future.delayed(Duration(milliseconds: 2000 * (retry + 1)));
               continue;
             }
 
@@ -278,15 +279,11 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
             break;
           } catch (netErr) {
             lastErrorMessage = netErr.toString();
-            retryCount++;
             await Future.delayed(const Duration(milliseconds: 1000));
           }
         }
 
-        if (response != null && response.statusCode == 200) {
-          debugPrint("✅ 視覺辨識成功使用模型: $model");
-          break;
-        }
+        if (response != null && response.statusCode == 200) break;
       }
 
       if (response == null || response.statusCode != 200) {
@@ -294,30 +291,25 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
       }
 
       final Map<String, dynamic> responseData = jsonDecode(utf8.decode(response.bodyBytes));
-      final candidates = responseData['candidates'] as List<dynamic>?;
-      
-      if (candidates == null || candidates.isEmpty) {
-        throw Exception("無法從圖片辨識出菜色內容");
-      }
-      
-      final parts = candidates[0]['content']?['parts'] as List<dynamic>?;
-      if (parts == null || parts.isEmpty) {
-        throw Exception("AI 未能產出有效文字");
-      }
-
-      final String contentJsonStr = parts[0]['text'] ?? '{}';
+      final String contentJsonStr = responseData['candidates']?[0]?['content']?['parts']?[0]?['text'] ?? '{}';
       final Map<String, dynamic> aiParsed = jsonDecode(contentJsonStr);
       final List<dynamic> menuItems = aiParsed['items'] ?? [];
 
-      List<String> tempDishes = [];
-      Map<String, String> tempDescriptions = {};
-      Map<String, bool> tempDbStatus = {};
-      Map<String, List<dynamic>> tempDbIngredients = {}; 
+      // 一次性取得 Firestore 菜品對照表，避免逐筆網路查詢造成卡頓
+      final dishSnapshot = await FirebaseFirestore.instance.collection('dish').get();
+      final Map<String, Map<String, dynamic>> dishDbMap = {
+        for (var doc in dishSnapshot.docs) (doc.data()['name_zh'] ?? ''): doc.data()
+      };
+
+      final List<String> tempDishes = [];
+      final Map<String, String> tempDescriptions = {};
+      final Map<String, bool> tempDbStatus = {};
+      final Map<String, List<dynamic>> tempDbIngredients = {}; 
 
       int itemIndex = 0;
       for (var item in menuItems) {
-        String original = (item['original_name'] ?? '').toString().trim();
-        String desc = (item['description'] ?? '').toString().trim();
+        final String original = (item['original_name'] ?? '').toString().trim();
+        final String desc = (item['description'] ?? '').toString().trim();
         
         if (original.isNotEmpty && original != "無" && original != "None") {
           String letterLabel = String.fromCharCode(65 + (itemIndex % 26));
@@ -328,21 +320,11 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
 
           tempDishes.add(labeledDishName);
           tempDescriptions[labeledDishName] = desc;
-          
-          try {
-            final dishQuery = await FirebaseFirestore.instance
-                .collection('dish')
-                .where('name_zh', isEqualTo: original)
-                .get();
-            
-            bool exists = dishQuery.docs.isNotEmpty;
-            tempDbStatus[labeledDishName] = exists;
-            if (exists) {
-              final dishData = dishQuery.docs.first.data();
-              tempDbIngredients[labeledDishName] = dishData['ingredients'] ?? [];
-            }
-          } catch (dbError) {
-            tempDbStatus[labeledDishName] = false;
+
+          final bool exists = dishDbMap.containsKey(original);
+          tempDbStatus[labeledDishName] = exists;
+          if (exists) {
+            tempDbIngredients[labeledDishName] = dishDbMap[original]!['ingredients'] ?? [];
           }
 
           itemIndex++;
@@ -384,15 +366,14 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
     }
   }
 
-  Future<void> _fetchDishDetail(String dishName) async {
-    return;
-  }
-
   void _resetToCaptureScreen() {
     setState(() {
       _imageBytes = null;
       _currentState = ScannerState.capture;
-      _dishes = []; _dishDescriptions = {}; _dishInDatabase = {}; _selectedDish = "";     
+      _dishes = [];
+      _dishDescriptions = {};
+      _dishInDatabase = {};
+      _selectedDish = "";     
     });
     if (widget.isActive) _initializeCamera();
   }
@@ -426,7 +407,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
   }
 
   Widget _buildTopBar() {
-    bool isMenuResultOrDetail = _currentState == ScannerState.menuResult || _currentState == ScannerState.detail;
+    final bool isMenuResultOrDetail = _currentState == ScannerState.menuResult || _currentState == ScannerState.detail;
     return Padding(
       padding: const EdgeInsets.only(left: 16, right: 16, top: 10),
       child: SizedBox(
@@ -580,7 +561,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
         if (_dishes.isEmpty)
           Container(
             width: double.infinity, margin: const EdgeInsets.symmetric(vertical: 24), padding: const EdgeInsets.all(32),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha:(0.04)), blurRadius: 12, offset: const Offset(0, 6))]),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 6))]),
             child: Column(
               children: [
                 const Icon(Icons.no_photography_rounded, size: 64, color: Color(0xFFC2B2FF)),
@@ -602,13 +583,13 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
             shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
             itemCount: _dishes.length,
             itemBuilder: (context, index) {
-              String dishName = _dishes[index];
-              bool isExpanded = showDetail && _selectedDish == dishName;
-              bool isNotInDb = _dishInDatabase[dishName] == false;
+              final String dishName = _dishes[index];
+              final bool isExpanded = showDetail && _selectedDish == dishName;
+              final bool isNotInDb = _dishInDatabase[dishName] == false;
 
               return Container(
                 margin: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha:0.04), blurRadius: 8, offset: const Offset(0, 4))]),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 4))]),
                 child: Column(
                   children: [
                     Padding(
@@ -658,7 +639,6 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
                                 _selectedDish = dishName;
                                 _currentState = ScannerState.detail;
                               });
-                              _fetchDishDetail(dishName);
                             },
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -696,13 +676,11 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
         GestureDetector(
           onTap: () {
             if (_dishes.isEmpty) return;
-            if (widget.onAskAI != null) {
-              widget.onAskAI!(
-                _dishes,
-                _dishInDatabase,
-                _databaseDishIngredients,
-              );
-            }
+            widget.onAskAI?.call(
+              _dishes,
+              _dishInDatabase,
+              _databaseDishIngredients,
+            );
           },
           child: Container(
             width: double.infinity, height: 56,
