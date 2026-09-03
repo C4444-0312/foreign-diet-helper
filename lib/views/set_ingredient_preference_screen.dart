@@ -1,14 +1,14 @@
-import 'dart:convert'; // 🌟 引入 JSON 解析
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:shared_preferences/shared_preferences.dart'; // 🌟 引入 SharedPreferences
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/preference_service.dart';
 import '../utils/language_helper.dart';
 
 class SetIngredientPreferenceScreen extends StatefulWidget {
   final String preferenceType; // 'favorite' 或 'hated'
-  final String currentLanguage; // 傳入當前語系作對比
+  final String currentLanguage;
 
   const SetIngredientPreferenceScreen({
     super.key, 
@@ -24,21 +24,35 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
   final PreferenceService _prefService = PreferenceService();
   final String _currentUid = FirebaseAuth.instance.currentUser?.uid ?? '';
   
-  // 🔍 搜尋控制變數
   bool _isSearching = false;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
-  // 🌟 多國語系對照變數
   String _currentLanguage = 'English';
   Map<String, dynamic> _localizedStrings = {};
 
-  // 完美對齊後端 Firestore 類別字串 (這些會直接當作 JSON 對照的 Key)
+  // 🌟 將 'selected' 加入分類列表最前端
   final List<String> _categories = [
-    'All', 'Seasonings_and_Sauces', 'Seafood', 'Grains_and_Rice', 'Spices',
-    'Meat', 'Vegetables', 'Herbs', 'Sweeteners', 'Fruits', 'Mushrooms',
-    'Processed_foods', 'Eggs', 'Beans_and_Soy', 'Chinese_herbal_medicine',
-    'Dairy', 'Nuts_and_Seeds', 'Bakery_and_Baking',"Oils_and_Fats"
+    'selected',
+    'All',
+    'Seasonings_and_Sauces',
+    'Seafood',
+    'Grains_and_Rice',
+    'Spices',
+    'Meat',
+    'Vegetables',
+    'Herbs',
+    'Sweeteners',
+    'Fruits',
+    'Mushrooms',
+    'Processed_foods',
+    'Eggs',
+    'Beans_and_Soy',
+    'Chinese_herbal_medicine',
+    'Dairy',
+    'Nuts_and_Seeds',
+    'Bakery_and_Baking',
+    'Oils_and_Fats'
   ];
   
   String _selectedCategory = 'All';
@@ -46,43 +60,33 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
   @override
   void initState() {
     super.initState();
-    _loadTranslations(); // 🌟 初始化時載入字典檔
+    _loadTranslations();
   }
 
-
-  // 🌟 載入 assets/lang/translations.json 字典檔
   Future<void> _loadTranslations() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       _currentLanguage = prefs.getString('user_language') ?? 'English';
       final String jsonContent = await DefaultAssetBundle.of(context).loadString('assets/lang/translations.json');
       final Map<String, dynamic> totalMap = json.decode(jsonContent);
-      if (totalMap.containsKey(_currentLanguage)) {
+      if (mounted && totalMap.containsKey(_currentLanguage)) {
         setState(() {
           _localizedStrings = totalMap[_currentLanguage];
         });
       }
-
-
     } catch (e) {
       debugPrint("❌ 載入食材偏好頁語系失敗: $e");
     }
   }
 
-  // 🌟 簡潔防爆翻譯語法糖
-  String _t(String key) {
-    return _localizedStrings[key] ?? key;
-  }
+  String _t(String key) => _localizedStrings[key] ?? key;
 
-  // 🎯 核心修正：自動將後端原始字串轉換成對應的多國語系標籤
   String _getCategoryDisplayName(String cat) {
-    // 1. 如果字典檔裡有宣告這個分類的翻譯，直接秒速回傳語系文字
     if (_localizedStrings.containsKey(cat)) {
       return _t(cat);
     }
-
-    // 2. 備用防爆機制：若該語系尚未補上分類翻譯，自動走原本漂亮的英文格式化，確保永不破版！
     if (cat == 'All') return 'All';
+    if (cat == 'selected') return 'selected';
     return cat
         .replaceAll('_and_', ' & ')
         .replaceAll('_', ' ')
@@ -109,7 +113,6 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                 controller: _searchController,
                 autofocus: true,
                 decoration: InputDecoration(
-                  // 🌟 核心修正：搜尋輸入框提示字動態語系化
                   hintText: _t('search_ingredient_hint'),
                   hintStyle: const TextStyle(color: Colors.black38, fontSize: 16),
                   border: InputBorder.none,
@@ -122,7 +125,6 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                 },
               )
             : Text(
-                // 🌟 核心修正：標題動態語系化（最愛食材 / 忌口食材）
                 isFav ? _t('set_fav_title') : _t('set_hated_title'),
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 19),
               ),
@@ -161,6 +163,8 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
               itemBuilder: (context, index) {
                 final cat = _categories[index];
                 final bool isSelected = _selectedCategory == cat;
+                final bool isSelectedCategoryTag = cat == 'selected';
+
                 return GestureDetector(
                   onTap: () => setState(() => _selectedCategory = cat),
                   child: Container(
@@ -169,6 +173,9 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                     decoration: BoxDecoration(
                       color: isSelected ? themeColor : Colors.white,
                       borderRadius: BorderRadius.circular(15),
+                      border: isSelectedCategoryTag && !isSelected
+                          ? Border.all(color: themeColor.withValues(alpha: 0.5), width: 1.2)
+                          : null,
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.04), 
@@ -178,13 +185,26 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                       ],
                     ),
                     child: Center(
-                      child: Text(
-                        _getCategoryDisplayName(cat), 
-                        style: TextStyle(
-                          color: isSelected ? Colors.white : themeColor,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (isSelectedCategoryTag) ...[
+                            Icon(
+                              Icons.bookmark_rounded, 
+                              size: 16, 
+                              color: isSelected ? Colors.white : themeColor
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Text(
+                            _getCategoryDisplayName(cat), 
+                            style: TextStyle(
+                              color: isSelected ? Colors.white : themeColor,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -193,7 +213,7 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
             ),
           ),
 
-          // 2. 直向食材名單列表
+          // 2. 食材清單
           Expanded(
             child: StreamBuilder<List<Map<String, dynamic>>>(
               stream: _prefService.streamUserPreferences(_currentUid),
@@ -215,7 +235,10 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                     final allIngredients = ingredientSnapshot.data!.docs;
                     
                     final filteredDocs = allIngredients.where((doc) {
-                      if (_selectedCategory != 'All') {
+                      // 🌟 核心：若選中「已選擇食材」，只保留已勾選的食材 ID
+                      if (_selectedCategory == 'selected') {
+                        if (!checkedIds.contains(doc.id)) return false;
+                      } else if (_selectedCategory != 'All') {
                         if (doc['category'] != _selectedCategory) return false;
                       }
                       
@@ -226,8 +249,8 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                         final String nameEn = (doc['name_en'] ?? '').toString().toLowerCase();
                         final String query = _searchQuery.toLowerCase();
                         if (!localizedName.contains(query) && !nameZh.contains(query) && !nameEn.contains(query)) {
-                            return false; 
-                          }
+                          return false; 
+                        }
                       }
                       return true;
                     }).toList();
@@ -235,7 +258,6 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                     if (filteredDocs.isEmpty) {
                       return Center(
                         child: Text(
-                          // 🌟 核心修正：查無結果提示字動態語系化
                           _t('no_ingredient_match'),
                           style: const TextStyle(color: Colors.black38, fontSize: 15),
                         ),
@@ -250,8 +272,10 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                         final String ingId = doc.id;
                         final bool isChecked = checkedIds.contains(ingId);
 
-                        // 依據目前介面語系動態決定食材卡片顯示中文 or 英文名稱
-                        final String displayListName = LanguageHelper.getIngredientName(doc.data() as Map<String, dynamic>, _currentLanguage);
+                        final String displayListName = LanguageHelper.getIngredientName(
+                          doc.data() as Map<String, dynamic>, 
+                          _currentLanguage
+                        );
 
                         return Container(
                           margin: const EdgeInsets.only(bottom: 14),
@@ -296,7 +320,6 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                               ),
                               const SizedBox(width: 12),
                               
-                              // Checkbox 勾選聯動
                               GestureDetector(
                                 onTap: () async {
                                   if (isChecked) {
