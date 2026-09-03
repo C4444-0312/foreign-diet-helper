@@ -26,7 +26,10 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
   List<Map<String, dynamic>> _filteredRestaurants = [];
   List<Marker> _mapMarkers = [];
   bool _isLoading = true;
-  bool _isLocating = false; // 🌟 追蹤定位運作中的轉圈狀態
+  bool _isLocating = false;
+
+  // 當前縮放層級追蹤
+  double _currentZoom = 14.0;
 
   // 篩選狀態
   String _selectedCountryFilter = 'All';
@@ -95,9 +98,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
     }
   }
 
-  String _t(String key) {
-    return _localizedStrings[key] ?? key;
-  }
+  String _t(String key) => _localizedStrings[key] ?? key;
 
   // ==================== 🕒 營業時間精準判斷 ====================
   bool isRestaurantOpenNow(Map<String, dynamic>? operatingHours, {DateTime? customNow}) {
@@ -111,7 +112,6 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
     final String yesterdayKey = _weekdays[yesterdayWeekdayIdx - 1];
     final int currentMinutes = now.hour * 60 + now.minute;
 
-    // 檢查今日時段
     final List<dynamic> todayPeriods = operatingHours[todayKey] ?? [];
     for (var period in todayPeriods) {
       final String p = period.toString().trim();
@@ -140,7 +140,6 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
       }
     }
 
-    // 檢查昨日跨夜時段
     final List<dynamic> yesterdayPeriods = operatingHours[yesterdayKey] ?? [];
     for (var period in yesterdayPeriods) {
       final String p = period.toString().trim();
@@ -225,6 +224,23 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
       return matchesCountry && matchesSearch && matchesOpen;
     }).toList();
 
+    // 🌟 依 Zoom 比例計算標記尺寸 (最小 25px、最大 46px)
+    final double markerSize = (_currentZoom >= 14.0)
+        ? 46.0
+        : (_currentZoom <= 10.0)
+            ? 25.0
+            : 25.0 + ((_currentZoom - 10.0) / 4.0) * 21.0;
+
+    // 依尺寸調整國旗字體 (最小 12px、最大 20px)
+    final double flagFontSize = (_currentZoom >= 14.0)
+        ? 20.0
+        : (_currentZoom <= 10.0)
+            ? 12.0
+            : 12.0 + ((_currentZoom - 10.0) / 4.0) * 8.0;
+
+    // 縮小至 11.5 以下時隱藏右上角狀態綠點以保畫面清爽
+    final bool showStatusDot = _currentZoom >= 11.5;
+
     final List<Marker> tempMarkers = [];
 
     // 1. 使用者定位點
@@ -261,7 +277,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
       );
     }
 
-    // 2. 餐廳地標 Marker
+    // 2. 餐廳地標 Marker (自適應縮放尺寸)
     for (var shop in tempList) {
       final bool isSelected =
           _selectedRestaurant != null &&
@@ -269,18 +285,20 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
       
       final bool isOpen = isRestaurantOpenNow(shop['operating_hours']);
 
+      final double actualSize = isSelected ? (markerSize + 4).clamp(30.0, 52.0) : markerSize;
+
       tempMarkers.add(
         Marker(
           point: LatLng(shop['lat'], shop['lng']),
-          width: 48,
-          height: 48,
+          width: actualSize,
+          height: actualSize,
           alignment: Alignment.center,
           rotate: true,
           child: GestureDetector(
             onTap: () => _onMarkerTapped(shop),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOutBack,
+            child: Container(
+              width: actualSize,
+              height: actualSize,
               decoration: BoxDecoration(
                 color: isSelected 
                     ? const Color(0xFFEBE5FF) 
@@ -290,16 +308,16 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
                   color: isSelected
                       ? const Color(0xFF5F33E1)
                       : (isOpen ? const Color(0xFF10B981) : const Color(0xFFD1D5DB)),
-                  width: isSelected ? 2.8 : 1.4,
+                  width: isSelected ? 2.5 : (_currentZoom < 11.0 ? 1.0 : 1.4),
                 ),
                 boxShadow: [
                   BoxShadow(
                     color: isSelected
                         ? const Color(0xFF5F33E1).withValues(alpha: 0.45)
                         : (isOpen ? Colors.black26 : Colors.black12),
-                    blurRadius: isSelected ? 12 : 4,
-                    spreadRadius: isSelected ? 2 : 0,
-                    offset: const Offset(0, 2),
+                    blurRadius: isSelected ? 8 : 3,
+                    spreadRadius: isSelected ? 1 : 0,
+                    offset: const Offset(0, 1),
                   ),
                 ],
               ),
@@ -310,22 +328,23 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
                     opacity: isOpen ? 1.0 : 0.35,
                     child: Text(
                       getFlagEmoji(shop['country_code']),
-                      style: const TextStyle(fontSize: 20),
+                      style: TextStyle(fontSize: flagFontSize),
                     ),
                   ),
-                  Positioned(
-                    top: 2,
-                    right: 2,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: isOpen ? const Color(0xFF10B981) : const Color(0xFF9CA3AF),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.2),
+                  if (showStatusDot)
+                    Positioned(
+                      top: 1,
+                      right: 1,
+                      child: Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: isOpen ? const Color(0xFF10B981) : const Color(0xFF9CA3AF),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.0),
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -342,7 +361,6 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
     });
   }
 
-  // 🌟 平滑移動動畫核心控制
   void _animatedMapMove(LatLng destLocation, double destZoom) {
     final latTween = Tween<double>(
       begin: _mapController.camera.center.latitude,
@@ -393,7 +411,6 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
     _animatedMapMove(LatLng(shop['lat'], shop['lng']), 16.5);
   }
 
-  // 🌟 快速獲取 GPS 位置並使用平滑動畫移動
   Future<void> _locateUser({bool moveToPosition = true}) async {
     bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
@@ -420,7 +437,6 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
     }
 
     try {
-      // 1. 先快速讀取最後已知位置 (減少等待時間)
       Position? lastKnown = await Geolocator.getLastKnownPosition();
       if (lastKnown != null && mounted) {
         final LatLng quickPos = LatLng(lastKnown.latitude, lastKnown.longitude);
@@ -431,7 +447,6 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
         _updateFilterAndMarkers();
       }
 
-      // 2. 獲取當前高精準度位置 (設定 5 秒超時)
       Position position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.medium,
@@ -548,16 +563,20 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
                 options: MapOptions(
                   initialCenter: const LatLng(22.9110, 120.2700),
                   initialZoom: 14.0,
-                  minZoom: 7.5,
+                  minZoom: 7.0,
                   maxZoom: 18.0,
                   interactionOptions: const InteractionOptions(
                     flags: InteractiveFlag.all,
                   ),
                   onPositionChanged: (position, hasGesture) {
                     if (hasGesture && _isTrackingUser) {
-                      setState(() {
-                        _isTrackingUser = false;
-                      });
+                      _isTrackingUser = false;
+                    }
+                    // 🌟 縮放層級變更超過門檻 (0.35) 時重新計算標記尺寸，減少過度渲染
+                    final newZoom = position.zoom;
+                    if ((newZoom - _currentZoom).abs() > 0.35) {
+                      _currentZoom = newZoom;
+                      _updateFilterAndMarkers();
                     }
                   },
                   cameraConstraint: CameraConstraint.contain(
@@ -584,7 +603,32 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
             ),
           ),
 
-          // 🌟 2. 畫面中間載入轉圈圈 (當第一次載入或正在定位時)
+          // 🏷️ 頂部「餐廳地圖」標題列
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 8,
+            left: 16,
+            right: 16,
+            child: Container(
+              height: 40,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _t('restaurant_map_title'),
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1F2937),
+                  shadows: [
+                    Shadow(
+                      color: Colors.white,
+                      blurRadius: 8,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // 🌟 2. 畫面中間載入轉圈圈
           if (_isLoading || _isLocating)
             Positioned.fill(
               child: Container(
@@ -607,7 +651,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
 
           // 🔍 3. 頂部店家搜尋列
           Positioned(
-            top: 50,
+            top: MediaQuery.of(context).padding.top + 52,
             left: 16,
             right: 16,
             child: Container(
@@ -673,7 +717,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
           // 📋 4. 搜尋結果浮動列表
           if (_searchQuery.isNotEmpty)
             Positioned(
-              top: 102,
+              top: MediaQuery.of(context).padding.top + 100,
               left: 16,
               right: 16,
               child: Container(
@@ -775,15 +819,14 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
               ),
             ),
 
-          // 🟣 5. 頂部雙篩選列 (🌟 使用 Flexible / Expanded 徹底解決溢位問題)
+          // 🟣 5. 頂部雙篩選列
           if (_searchQuery.isEmpty)
             Positioned(
-              top: 104,
+              top: MediaQuery.of(context).padding.top + 104,
               left: 16,
               right: 16,
               child: Row(
                 children: [
-                  // A. 國家篩選按鈕 (自適應彈性收縮)
                   Flexible(
                     flex: 1,
                     child: GestureDetector(
@@ -846,7 +889,6 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
 
                   const SizedBox(width: 8),
 
-                  // B.「僅顯示營業中」切換按鈕 (自適應彈性收縮)
                   Flexible(
                     flex: 1,
                     child: GestureDetector(
@@ -907,7 +949,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
           // 📋 6. 展開的國家下拉選單
           if (_isFilterOpen && _searchQuery.isEmpty)
             Positioned(
-              top: 150,
+              top: MediaQuery.of(context).padding.top + 150,
               left: 16,
               child: Container(
                 width: 154,

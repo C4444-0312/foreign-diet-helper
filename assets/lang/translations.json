@@ -65,7 +65,8 @@
     "location_permission_permanently_denied": "Location permission is permanently denied. Please enable it in device settings.",
     "location_error": "An error occurred while fetching location: ",
     "ask_dish_by_letter_hint": "💡 You can ask about any dish by its letter label (e.g., 'Tell me more about Dish A').",
-    "selected": "Selected"
+    "selected": "Selected",
+    "restaurant_map_title": "Restaurant Map"
   },
   "Traditional Chinese": {
     "hello": "哈囉！",
@@ -133,7 +134,8 @@
     "location_permission_permanently_denied": "定位權限被永久拒絕，請至手機設定中開啟。",
     "location_error": "獲取位置時發生錯誤: ",
     "ask_dish_by_letter_hint": "💡 您可以直接輸入料理代號（例如「想了解A」或「A適合我嗎？」）向我提問喔！",
-    "selected": "已選擇食材"
+    "selected": "已選擇食材",
+    "restaurant_map_title": "餐廳地圖"
   },
   "Vietnamese": {
     "hello": "Xin chào!",
@@ -201,7 +203,8 @@
     "location_permission_permanently_denied": "Quyền vị trí bị từ chối vĩnh viễn. Vui lòng bật trong cài đặt điện thoại.",
     "location_error": "Đã xảy ra lỗi khi lấy vị trí: ",
     "ask_dish_by_letter_hint": "💡 Bạn có thể dùng chữ cái kí hiệu đứng trước tên món để đặt câu hỏi, thay cho việc nhập tên món đầy đủ (ví dụ: 'Cho tôi biết thêm về Món A').",
-    "selected": "Đã chọn"
+    "selected": "Đã chọn",
+    "restaurant_map_title": "Bản đồ nhà hàng"
   },
   "Japanese": {
     "hello": "こんにちは！",
@@ -269,7 +272,8 @@
     "location_permission_permanently_denied": "位置情報の権限が永久に拒否されています。設定から許可してください。",
     "location_error": "位置情報の取得中にエラーが発生しました: ",
     "ask_dish_by_letter_hint": "💡 アルファベットの記号を使って料理について質問できます（例：「Aについて詳しく教えて」）。",
-    "selected": "選択済み"
+    "selected": "選択済み",
+    "restaurant_map_title": "レストランマップ"
   },
   "Korean": {
     "hello": "안녕하세요!",
@@ -337,7 +341,8 @@
     "location_permission_permanently_denied": "위치 권한이 영구적으로 거부되었습니다. 기기 설정에서 활성화해 주세요.",
     "location_error": "위치를 가져오는 중 오류가 발생했습니다: ",
     "ask_dish_by_letter_hint": "💡 알파벳 기호를 사용하여 해당 요리에 대해 질문할 수 있습니다 (예: 'A 요리에 대해 더 알려줘').",
-    "selected": "선택한 식재료"
+    "selected": "선택한 식재료",
+    "restaurant_map_title": "식당 지도"
   },
   "Thai": {
     "hello": "สวัสดี!",
@@ -405,7 +410,8 @@
     "location_permission_permanently_denied": "การอนุญาตตำแหน่งถูกปฏิเสธอย่างถาวร โปรดเปิดใช้งานในการตั้งค่าโทรศัพท์",
     "location_error": "เกิดข้อผิดพลาดในการรับตำแหน่ง: ",
     "ask_dish_by_letter_hint": "💡 คุณสามารถถามเกี่ยวกับเมนูใดก็ได้โดยใช้รหัสตัวอักษร (เช่น 'ขอข้อมูลเพิ่มเติมเกี่ยวกับเมนู A')",
-    "selected": "ที่เลือกแล้ว"
+    "selected": "ที่เลือกแล้ว",
+    "restaurant_map_title": "แผนที่ร้านอาหาร"
   },
   "Indonesian": {
     "hello": "Halo!",
@@ -473,7 +479,8 @@
     "location_permission_permanently_denied": "Izin lokasi ditolak secara permanen. Harap aktifkan di pengaturan ponsel.",
     "location_error": "Terjadi kesalahan saat mengambil lokasi: ",
     "ask_dish_by_letter_hint": "💡 Anda dapat bertanya tentang hidangan apa pun dengan label hurufnya (misalnya, 'Ceritakan lebih banyak tentang Hidangan A').",
-    "selected": "Dipilih"
+    "selected": "Dipilih",
+    "restaurant_map_title": "Peta Restoran"
   },
   "Malay": {
     "hello": "Helo!",
@@ -541,7 +548,8 @@
     "location_permission_permanently_denied": "Kebenaran lokasi telah ditolak secara kekal. Sila dayakan dalam tetapan peranti.",
     "location_error": "Ralat berlaku semasa mendapatkan lokasi: ",
     "ask_dish_by_letter_hint": "💡 Anda boleh bertanya tentang mana-mana hidangan menggunakan label hurufnya (cth. 'Beritahu saya lebih lanjut tentang Hidangan A').",
-    "selected": "Dipilih"
+    "selected": "Dipilih",
+    "restaurant_map_title": "Peta Restoran"
   },
   "Filipino": {
     "hello": "Kamusta!",
@@ -609,7 +617,8 @@
     "location_permission_permanently_denied": "Permanenteng tinanggihan ang pahintulot sa lokasyon. Paki-enable sa mga setting ng telepono.",
     "location_error": "Nagkaroon ng error habang kinukuha ang lokasyon: ",
     "ask_dish_by_letter_hint": "💡 Maaari kang magtanong tungkol sa anumang pagkain gamit ang letter label nito (hal. 'Sabihin pa ang tungkol sa Pagkain A').",
-    "selected": "Napili"
+    "selected": "Napili",
+    "restaurant_map_title": "Mapa ng Restaurant"
   },
   "Spanish": {
     "hello": "¡Hola!",
@@ -677,7 +686,8 @@
     "location_permission_permanently_denied": "El permiso de ubicación está denegado permanentemente. Actívalo en los ajustes.",
     "location_error": "Ocurrió un error al obtener la ubicación: ",
     "ask_dish_by_letter_hint": "💡 Puedes preguntar sobre cualquier plato por su letra (ej. 'Cuéntame más sobre el Plato A').",
-    "selected": "Seleccionados"
+    "selected": "Seleccionados",
+    "restaurant_map_title": "Mapa de Restaurantes"
   },
   "French": {
     "hello": "Bonjour !",
@@ -745,7 +755,8 @@
     "location_permission_permanently_denied": "L'autorisation de localisation est définitivement refusée. Veuillez l'activer dans les paramètres.",
     "location_error": "Une erreur s'est produite lors de la récupération de la position : ",
     "ask_dish_by_letter_hint": "💡 Vous pouvez poser des questions sur n'importe quel plat en utilisant sa lettre (ex. « En savoir plus sur le Plat A »).",
-    "selected": "Sélectionnés"
+    "selected": "Sélectionnés",
+    "restaurant_map_title": "Carte des Restaurants"
   },
   "German": {
     "hello": "Hallo!",
@@ -813,7 +824,8 @@
     "location_permission_permanently_denied": "Standortberechtigung wurde dauerhaft verweigert. Bitte in den Geräteeinstellungen aktivieren.",
     "location_error": "Fehler beim Abrufen des Standorts: ",
     "ask_dish_by_letter_hint": "💡 Sie können nach jedem Gericht anhand seines Buchstabens fragen (z. B. „Erzählen Sie mir mehr über Gericht A“).",
-    "selected": "Ausgewählt"
+    "selected": "Ausgewählt",
+    "restaurant_map_title": "Restaurant-Karte"
   },
   "Hindi": {
     "hello": "नमस्ते!",
@@ -881,7 +893,8 @@
     "location_permission_permanently_denied": "स्थान अनुमति स्थायी रूप से अस्वीकार कर दी गई है। कृपया फ़ोन सेटिंग में सक्षम करें।",
     "location_error": "स्थान प्राप्त करते समय एक त्रुटि हुई: ",
     "ask_dish_by_letter_hint": "💡 आप किसी भी व्यंजन के बारे में उसके अक्षर लेबल से पूछ सकते हैं (उदा. 'व्यंजन A के बारे में और बताएं')।",
-    "selected": "चयनित"
+    "selected": "चयनित",
+    "restaurant_map_title": "रेस्तरां मानचित्र"
   },
   "Myanmar": {
     "hello": "မင်္ဂလာပါ!",
@@ -949,6 +962,7 @@
     "location_permission_permanently_denied": "တည်နေရာခွင့်ပြုချက်ကို အပြီးတိုင် ငြင်းပယ်ထားသည်။ ဖုန်းဆက်တင်တွင် သွားရောက်ဖွင့်ပေးပါ။",
     "location_error": "တည်နေရာ ရယူရာတွင် အမှားတစ်ခု ဖြစ်ပေါ်ခဲ့သည်: ",
     "ask_dish_by_letter_hint": "💡 မည်သည့်ဟင်းလျာအကြောင်းကိုမဆို အက္ခရာကုဒ်ဖြင့် မေးမြန်းနိုင်ပါသည် (ဥပမာ- 'ဟင်းလျာ A အကြောင်း ပိုမိုပြောပြပါ')။",
-    "selected": "ရွေးချယ်ထားသော"
+    "selected": "ရွေးချယ်ထားသော",
+    "restaurant_map_title": "စားသောက်ဆိုင် မြေပုံ"
   }
 }
