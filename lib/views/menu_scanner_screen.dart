@@ -580,16 +580,26 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
           )
         else
           ListView.builder(
-            shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
             itemCount: _dishes.length,
             itemBuilder: (context, index) {
               final String dishName = _dishes[index];
               final bool isExpanded = showDetail && _selectedDish == dishName;
-              final bool isNotInDb = _dishInDatabase[dishName] == false;
 
               return Container(
                 margin: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 4))]),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    )
+                  ],
+                ),
                 child: Column(
                   children: [
                     Padding(
@@ -597,39 +607,16 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
+                          // 菜名純文字展示（已移除資料庫無此菜色標籤）
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  dishName,
-                                  style: const TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF24252C),
-                                    height: 1.2,
-                                  ),
-                                ),
-                                if (isNotInDb) ...[
-                                  const SizedBox(height: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFFFF1F0),
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(color: const Color(0xFFFFA39E))),
-                                    child: Text(
-                                      _t('not_in_db'),
-                                      style: const TextStyle(
-                                        color: Color(0xFFCF1322),
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
+                            child: Text(
+                              dishName,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF24252C),
+                                height: 1.2,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -661,9 +648,29 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
 
                     if (isExpanded)
                       Container(
-                        width: double.infinity, margin: const EdgeInsets.only(left: 12, right: 12, bottom: 12), padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.fromRGBO(113, 107, 227, 0.7), Color.fromRGBO(117, 109, 206, 0.7)]), borderRadius: BorderRadius.circular(12)),
-                        child: Text(_dishDescriptions[dishName] ?? 'No description provided by AI.', style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.5, fontWeight: FontWeight.w500)),
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(left: 12, right: 12, bottom: 12),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color.fromRGBO(113, 107, 227, 0.7),
+                              Color.fromRGBO(117, 109, 206, 0.7),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          _dishDescriptions[dishName] ?? 'No description provided by AI.',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            height: 1.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       ),
                   ],
                 ),
