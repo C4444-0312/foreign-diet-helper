@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -41,11 +42,13 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
   final List<String> _cachedFavorites = [];
   final List<String> _cachedHated = [];
 
+  // 🌟 統一維護模型清單：移除會噴 404 的 -latest，加入穩定耐高負載的 2.0 與 1.5 正式版
   static const List<String> _candidateModels = [
     'gemini-3.6-flash',
     'gemini-3.7-flash',
     'gemini-2.0-flash',
     'gemini-2.0-flash-lite',
+    'gemini-1.5-flash',
   ];
 
   @override
@@ -102,6 +105,7 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
 
   String _t(String key) => _localizedStrings[key] ?? key;
 
+  // 🌟 共用 API 呼叫函式：集中處理重試 (503) 與多模型降級
   Future<String> _callGeminiApi(Map<String, dynamic> requestBody, {int timeoutSec = 35}) async {
     String lastErrorMessage = '';
 
@@ -129,13 +133,13 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
           }
 
           if (response.statusCode == 503) {
-            debugPrint("⚠️ 模型 $model 遇到 503，等待 ${2000 * (retry + 1)}ms 後重試...");
+            debugPrint("⚠️ 模型 $model 遇到 503 負載過高，等待 ${2000 * (retry + 1)}ms 後重試...");
             await Future.delayed(Duration(milliseconds: 2000 * (retry + 1)));
             continue;
           }
 
           lastErrorMessage = "${response.statusCode} -${response.body}";
-          break;
+          break; // 若是 404 或其他非 503 錯誤，直接跳出換下一個模型
         } catch (e) {
           lastErrorMessage = e.toString();
           await Future.delayed(const Duration(milliseconds: 1000));
@@ -145,32 +149,51 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
     throw Exception("所有候選模型連線失敗: $lastErrorMessage");
   }
 
-  Future<void> _preloadUserPreferences() async {
-    try {
-      final String uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-      if (uid.isEmpty) return;
+  // 🌟 共用函式：從 Firestore 載入食材快取與使用者偏好陣列
+  Future<Map<String, Map<String, dynamic>>> _fetchUserPreferences() async {
+    final String uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final ingSnapshot = await FirebaseFirestore.instance.collection('ingredient').get();
+    final Map<String, Map<String, dynamic>> ingredientLookup = {
+      for (var doc in ingSnapshot.docs) doc.id: doc.data()
+    };
 
-      final ingSnapshot = await FirebaseFirestore.instance.collection('ingredient').get();
-      final Map<String, Map<String, dynamic>> ingredientLookup = {
-        for (var doc in ingSnapshot.docs) doc.id: doc.data()
-      };
+    _cachedFavorites.clear();
+    _cachedHated.clear();
 
-      final prefSnapshot = await FirebaseFirestore.instance
-          .collection('user_preference')
-          .where('user_id', isEqualTo: uid)
-          .get();
+    if (uid.isEmpty) return ingredientLookup;
 
-      for (var doc in prefSnapshot.docs) {
-        final data = doc.data();
-        final String ingId = data['ingredient_id'] ?? '';
-        final String type = data['preference_type'] ?? '';
+    final prefSnapshot = await FirebaseFirestore.instance
+        .collection('user_preference')
+        .where('user_id', isEqualTo: uid)
+        .limit(1)
+        .get();
 
-        if (ingredientLookup.containsKey(ingId)) {
-          final String name = LanguageHelper.getIngredientName(ingredientLookup[ingId]!, _currentLanguage);
-          if (type == 'favorite') _cachedFavorites.add(name);
-          if (type == 'hated') _cachedHated.add(name);
+    if (prefSnapshot.docs.isNotEmpty) {
+      final data = prefSnapshot.docs.first.data();
+      final List<dynamic> favIds = data['favorite'] ?? [];
+      final List<dynamic> hatedIds = data['hated'] ?? [];
+
+      for (var ingId in favIds) {
+        final idStr = ingId.toString();
+        if (ingredientLookup.containsKey(idStr)) {
+          _cachedFavorites.add(LanguageHelper.getIngredientName(ingredientLookup[idStr]!, _currentLanguage));
         }
       }
+
+      for (var ingId in hatedIds) {
+        final idStr = ingId.toString();
+        if (ingredientLookup.containsKey(idStr)) {
+          _cachedHated.add(LanguageHelper.getIngredientName(ingredientLookup[idStr]!, _currentLanguage));
+        }
+      }
+    }
+
+    return ingredientLookup;
+  }
+
+  Future<void> _preloadUserPreferences() async {
+    try {
+      await _fetchUserPreferences();
     } catch (e) {
       debugPrint("預載偏好失敗: $e");
     }
@@ -182,33 +205,7 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
     widget.onAnalysisClear?.call();
 
     try {
-      final String uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-      if (uid.isEmpty) return;
-
-      final ingSnapshot = await FirebaseFirestore.instance.collection('ingredient').get();
-      final Map<String, Map<String, dynamic>> ingredientLookup = {
-        for (var doc in ingSnapshot.docs) doc.id: doc.data()
-      };
-
-      final prefSnapshot = await FirebaseFirestore.instance
-          .collection('user_preference')
-          .where('user_id', isEqualTo: uid)
-          .get();
-
-      _cachedFavorites.clear();
-      _cachedHated.clear();
-
-      for (var doc in prefSnapshot.docs) {
-        final data = doc.data();
-        final String ingId = data['ingredient_id'] ?? '';
-        final String type = data['preference_type'] ?? '';
-
-        if (ingredientLookup.containsKey(ingId)) {
-          final String name = LanguageHelper.getIngredientName(ingredientLookup[ingId]!, _currentLanguage);
-          if (type == 'favorite') _cachedFavorites.add(name);
-          if (type == 'hated') _cachedHated.add(name);
-        }
-      }
+      final Map<String, Map<String, dynamic>> ingredientLookup = await _fetchUserPreferences();
 
       final List<String> dishesPromptList = [];
       for (var dish in widget.scannedDishes!) {
@@ -279,7 +276,7 @@ Output exact JSON schema:
             "required": ["analysis_intro", "recommendations"]
           }
         }
-      });
+      }, timeoutSec: 40);
 
       String cleanedJson = rawJsonText;
       if (cleanedJson.startsWith("```")) {
@@ -686,7 +683,14 @@ STRICT INSTRUCTIONS:
           return Container(
             margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: cardBg, borderRadius: BorderRadius.circular(18), border: Border.all(color: badgeColor.withValues(alpha: 0.15)), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 10, offset: const Offset(0, 4))]),
+            decoration: BoxDecoration(
+              color: cardBg, 
+              borderRadius: BorderRadius.circular(18), 
+              border: Border.all(color: badgeColor.withValues(alpha: 0.15)), 
+              boxShadow: [
+                BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 10, offset: const Offset(0, 4))
+              ],
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -704,7 +708,13 @@ STRICT INSTRUCTIONS:
                   Container(
                     width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(color: const Color(0xFFE02424), borderRadius: BorderRadius.circular(8)),
-                    child: Row(children: [const Icon(Icons.error_outline_rounded, color: Colors.white, size: 16), const SizedBox(width: 6), Expanded(child: Text(warning, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)))]),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.error_outline_rounded, color: Colors.white, size: 16), 
+                        const SizedBox(width: 6), 
+                        Expanded(child: Text(warning, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold))),
+                      ],
+                    ),
                   ),
                 ],
               ],

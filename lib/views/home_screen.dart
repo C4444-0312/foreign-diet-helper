@@ -231,23 +231,22 @@ class _HomeScreenState extends State<HomeScreen> {
           for (var doc in ingSnapshot.data!.docs) doc.id: doc.data() as Map<String, dynamic>
         };
 
-        return StreamBuilder<List<Map<String, dynamic>>>(
+        return StreamBuilder<Map<String, dynamic>>(
           stream: _preferenceService.streamUserPreferences(currentUser.uid),
           builder: (context, prefSnapshot) {
-            final List<Map<String, dynamic>> allPrefs = prefSnapshot.data ?? [];
-            final favPrefs = allPrefs.where((p) => p['preference_type'] == 'favorite').toList();
-            final hatedPrefs = allPrefs.where((p) => p['preference_type'] == 'hated').toList();
-            final activePrefs = _activePreferenceView == 'favorite' ? favPrefs : hatedPrefs;
+            final Map<String, dynamic> userPrefData = prefSnapshot.data ?? {};
+            final List<String> favList = List<String>.from(userPrefData['favorite'] ?? []);
+            final List<String> hatedList = List<String>.from(userPrefData['hated'] ?? []);
+            
+            final List<String> activeIdList = _activePreferenceView == 'favorite' ? favList : hatedList;
 
             final List<Map<String, dynamic>> displayList = [];
-            for (var pref in activePrefs) {
-              final String ingId = pref['ingredient_id'] ?? '';
+            for (var ingId in activeIdList) {
               if (ingredientLookup.containsKey(ingId)) {
-                final ingData = ingredientLookup[ingId]!;
                 displayList.add({
                   'ingredient_id': ingId,
-                  'preference_type': pref['preference_type'],
-                  ...ingData,
+                  'preference_type': _activePreferenceView,
+                  ...ingredientLookup[ingId]!,
                 });
               }
             }
@@ -310,11 +309,25 @@ class _HomeScreenState extends State<HomeScreen> {
                   Text(_t('eating_pref'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.black)),
                   const SizedBox(height: 16),
                   Row(
-                    children: [
-                      _buildPreferenceCard(favPrefs.length.toString(), _t('favorite'), const Color(0xFF86F3C4), const Color(0xFF0D7752), isActive: _activePreferenceView == 'favorite', onTap: () => setState(() => _activePreferenceView = 'favorite')),
-                      const SizedBox(width: 16),
-                      _buildPreferenceCard(hatedPrefs.length.toString(), _t('hated'), const Color(0xFFFDE2DC), const Color(0xFFD33925), isActive: _activePreferenceView == 'hated', onTap: () => setState(() => _activePreferenceView = 'hated')),
-                    ],
+                      children: [
+                        _buildPreferenceCard(
+                          favList.length.toString(), 
+                          _t('favorite'), 
+                          const Color(0xFF86F3C4), 
+                          const Color(0xFF0D7752), 
+                          isActive: _activePreferenceView == 'favorite', 
+                          onTap: () => setState(() => _activePreferenceView = 'favorite'),
+                        ),
+                        const SizedBox(width: 16),
+                        _buildPreferenceCard(
+                          hatedList.length.toString(), 
+                          _t('hated'), 
+                          const Color(0xFFFDE2DC), 
+                          const Color(0xFFD33925), 
+                          isActive: _activePreferenceView == 'hated', 
+                          onTap: () => setState(() => _activePreferenceView = 'hated'),
+                        ),
+                      ],
                   ),
                   const SizedBox(height: 28),
                   
@@ -389,9 +402,21 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildIngredientsContainer(List<Map<String, dynamic>> items) {
     if (items.isEmpty) {
       return Container(
-        width: double.infinity, padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(24)),
-        child: const Center(child: Text("No items set yet.", style: TextStyle(color: Colors.black45, fontWeight: FontWeight.w500))),
+        width: double.infinity,
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Center(
+          child: Text(
+            _t('no_items_set_yet'),
+            style: const TextStyle(
+              color: Colors.black45,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
       );
     }
 

@@ -31,9 +31,9 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
   String _currentLanguage = 'English';
   Map<String, dynamic> _localizedStrings = {};
 
-  // 🌟 將 'selected' 加入分類列表最前端
+  // 🌟 改為大寫 'Selected' 以精準對應 translations.json 的鍵值
   final List<String> _categories = [
-    'selected',
+    'Selected',
     'All',
     'Seasonings_and_Sauces',
     'Seafood',
@@ -86,7 +86,7 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
       return _t(cat);
     }
     if (cat == 'All') return 'All';
-    if (cat == 'selected') return 'selected';
+    if (cat == 'Selected') return 'Selected';
     return cat
         .replaceAll('_and_', ' & ')
         .replaceAll('_', ' ')
@@ -163,7 +163,7 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
               itemBuilder: (context, index) {
                 final cat = _categories[index];
                 final bool isSelected = _selectedCategory == cat;
-                final bool isSelectedCategoryTag = cat == 'selected';
+                final bool isSelectedCategoryTag = cat == 'Selected';
 
                 return GestureDetector(
                   onTap: () => setState(() => _selectedCategory = cat),
@@ -215,15 +215,14 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
 
           // 2. 食材清單
           Expanded(
-            child: StreamBuilder<List<Map<String, dynamic>>>(
+            child: StreamBuilder<Map<String, dynamic>>(
               stream: _prefService.streamUserPreferences(_currentUid),
               builder: (context, userPrefsSnapshot) {
-                final userPrefs = userPrefsSnapshot.data ?? [];
+                final userPrefs = userPrefsSnapshot.data ?? {};
                 
-                final Set<String> checkedIds = userPrefs
-                    .where((p) => p['preference_type'] == widget.preferenceType)
-                    .map((p) => p['ingredient_id'].toString())
-                    .toSet();
+                // 直接從陣列取得已選食材 ID Set
+                final List<dynamic> prefList = userPrefs[widget.preferenceType] ?? [];
+                final Set<String> checkedIds = prefList.map((e) => e.toString()).toSet();
 
                 return FutureBuilder<QuerySnapshot>(
                   future: FirebaseFirestore.instance.collection('ingredient').get(),
@@ -235,18 +234,18 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                     final allIngredients = ingredientSnapshot.data!.docs;
                     
                     final filteredDocs = allIngredients.where((doc) {
-                      // 🌟 核心：若選中「已選擇食材」，只保留已勾選的食材 ID
-                      if (_selectedCategory == 'selected') {
+                      final data = doc.data() as Map<String, dynamic>? ?? {};
+
+                      if (_selectedCategory == 'Selected') {
                         if (!checkedIds.contains(doc.id)) return false;
                       } else if (_selectedCategory != 'All') {
-                        if (doc['category'] != _selectedCategory) return false;
+                        if (data['category'] != _selectedCategory) return false;
                       }
                       
                       if (_searchQuery.isNotEmpty) {
-                        final data = doc.data() as Map<String, dynamic>;
                         final String localizedName = LanguageHelper.getIngredientName(data, _currentLanguage).toLowerCase();
-                        final String nameZh = (doc['name_zh'] ?? '').toString().toLowerCase();
-                        final String nameEn = (doc['name_en'] ?? '').toString().toLowerCase();
+                        final String nameZh = (data['name_zh'] ?? '').toString().toLowerCase();
+                        final String nameEn = (data['name_en'] ?? '').toString().toLowerCase();
                         final String query = _searchQuery.toLowerCase();
                         if (!localizedName.contains(query) && !nameZh.contains(query) && !nameEn.contains(query)) {
                           return false; 
@@ -271,12 +270,12 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                         final doc = filteredDocs[index];
                         final String ingId = doc.id;
                         final bool isChecked = checkedIds.contains(ingId);
-
+                        
+                        // 移除多餘的型別轉換
                         final String displayListName = LanguageHelper.getIngredientName(
                           doc.data() as Map<String, dynamic>, 
-                          _currentLanguage
+                          _currentLanguage,
                         );
-
                         return Container(
                           margin: const EdgeInsets.only(bottom: 14),
                           padding: const EdgeInsets.all(14),
@@ -325,7 +324,8 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                                   if (isChecked) {
                                     await _prefService.deletePreference(
                                       userId: _currentUid, 
-                                      ingredientId: ingId
+                                      ingredientId: ingId,
+                                      preferenceType: widget.preferenceType,
                                     );
                                   } else {
                                     await _prefService.savePreference(
