@@ -220,7 +220,19 @@ class _HomeScreenState extends State<HomeScreen> {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final AuthService authService = AuthService();
 
-    if (currentUser == null) return const Center(child: Text("Please Login"));
+    if (currentUser == null) {
+      // 🌟 自動導回起點，不卡死畫面
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(builder: (context) => const StartScreen()),
+            (route) => false,
+          );
+        }
+      });
+      return const Center(child: CircularProgressIndicator(color: Color(0xFF5F33E1)));
+    }
 
     return FutureBuilder<QuerySnapshot>(
       future: FirebaseFirestore.instance.collection('ingredient').get(),
@@ -277,11 +289,23 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.logout, color: Color(0xFF5F33E1)),
-                                  padding: EdgeInsets.zero, constraints: const BoxConstraints(),
+                                  padding: EdgeInsets.zero, 
+                                  constraints: const BoxConstraints(),
                                   onPressed: () async {
+                                    // 🌟 1. 清除本機登入標記
+                                    final prefs = await SharedPreferences.getInstance();
+                                    await prefs.setBool('is_logged_in', false);
+
+                                    // 🌟 2. 登出 Firebase
                                     await authService.signOut();
+
+                                    // 🌟 3. 清空整個路由堆疊，退回起始頁
                                     if (context.mounted) {
-                                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const StartScreen()));
+                                      Navigator.pushAndRemoveUntil(
+                                        context, 
+                                        MaterialPageRoute(builder: (context) => const StartScreen()),
+                                        (route) => false,
+                                      );
                                     }
                                   },
                                 ),
