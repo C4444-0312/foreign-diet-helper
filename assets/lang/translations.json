@@ -67,7 +67,11 @@
     "ask_dish_by_letter_hint": "💡 You can ask about any dish by its letter label (e.g., 'Tell me more about Dish A').",
     "Selected": "Selected",
     "restaurant_map_title": "Restaurant Map",
-    "no_items_set_yet": "No items set yet."
+    "no_items_set_yet": "No items set yet.",
+    "network_lost_title": "No Internet Connection",
+    "network_lost_desc": "Please check your Wi-Fi or cellular mobile data.\nThe app will automatically resume once connected.",
+    "network_retry_btn": "Retry Connection",
+    "network_retry_failed": "No internet connection detected. Please check your settings."
   },
   "Traditional Chinese": {
     "hello": "哈囉！",
@@ -137,7 +141,11 @@
     "ask_dish_by_letter_hint": "💡 您可以直接輸入料理代號（例如「想了解A」或「A適合我嗎？」）向我提問喔！",
     "Selected": "已選擇食材",
     "restaurant_map_title": "餐廳地圖",
-    "no_items_set_yet": "尚未設定食材"
+    "no_items_set_yet": "尚未設定食材",
+    "network_lost_title": "無網際網路連線",
+    "network_lost_desc": "請檢查您的 Wi-Fi 或行動數據網路。\n連線成功後將自動解鎖並恢復使用。",
+    "network_retry_btn": "重新嘗試",
+    "network_retry_failed": "仍未偵測到網路連線，請檢查 Wi-Fi 或行動網路！"
   },
   "Vietnamese": {
     "hello": "Xin chào!",
@@ -207,7 +215,11 @@
     "ask_dish_by_letter_hint": "💡 Bạn có thể dùng chữ cái kí hiệu đứng trước tên món để đặt câu hỏi, thay cho việc nhập tên món đầy đủ (ví dụ: 'Cho tôi biết thêm về Món A').",
     "Selected": "Đã chọn",
     "restaurant_map_title": "Bản đồ nhà hàng",
-    "no_items_set_yet": "Chưa có thành phần nào được thiết lập."
+    "no_items_set_yet": "Chưa có thành phần nào được thiết lập.",
+    "network_lost_title": "Không có kết nối Internet",
+    "network_lost_desc": "Vui lòng kiểm tra Wi-Fi hoặc dữ liệu di động của bạn.\nỨng dụng sẽ tự động tiếp tục khi có kết nối lại.",
+    "network_retry_btn": "Thử lại",
+    "network_retry_failed": "Vẫn chưa phát hiện kết nối mạng. Vui lòng kiểm tra cài đặt!"
   },
   "Japanese": {
     "hello": "こんにちは！",
@@ -277,7 +289,11 @@
     "ask_dish_by_letter_hint": "💡 アルファベットの記号を使って料理について質問できます（例：「Aについて詳しく教えて」）。",
     "Selected": "選択済み",
     "restaurant_map_title": "レストランマップ",
-    "no_items_set_yet": "まだ食材が設定されていません"
+    "no_items_set_yet": "まだ食材が設定されていません",
+    "network_lost_title": "インターネット接続がありません",
+    "network_lost_desc": "Wi-Fiまたはモバイルデータ通信を確認してください。\n接続されると自動的に再開されます。",
+    "network_retry_btn": "再試行",
+    "network_retry_failed": "ネットワーク接続が検出されませんでした。設定を確認してください！"
   },
   "Korean": {
     "hello": "안녕하세요!",
@@ -347,7 +363,11 @@
     "ask_dish_by_letter_hint": "💡 알파벳 기호를 사용하여 해당 요리에 대해 질문할 수 있습니다 (예: 'A 요리에 대해 더 알려줘').",
     "Selected": "선택한 식재료",
     "restaurant_map_title": "식당 지도",
-    "no_items_set_yet": "설정된 식재료가 아직 없습니다"
+    "no_items_set_yet": "설정된 식재료가 아직 없습니다",
+    "network_lost_title": "인터넷 연결 없음",
+    "network_lost_desc": "Wi-Fi 또는 모바일 데이터를 확인해 주세요.\n연결되면 앱이 자동으로 정상 작동합니다.",
+    "network_retry_btn": "다시 시도",
+    "network_retry_failed": "인터넷 연결이 감지되지 않았습니다. 설정을 확인해 주세요!"
   },
   "Thai": {
     "hello": "สวัสดี!",
@@ -417,7 +437,11 @@
     "ask_dish_by_letter_hint": "💡 คุณสามารถถามเกี่ยวกับเมนูใดก็ได้โดยใช้รหัสตัวอักษร (เช่น 'ขอข้อมูลเพิ่มเติมเกี่ยวกับเมนู A')",
     "Selected": "ที่เลือกแล้ว",
     "restaurant_map_title": "แผนที่ร้านอาหาร",
-    "no_items_set_yet": "ยังไม่ได้ตั้งค่าส่วนผสม"
+    "no_items_set_yet": "ยังไม่ได้ตั้งค่าส่วนผสม",
+    "network_lost_title": "ไม่มีการเชื่อมต่ออินเทอร์เน็ต",
+    "network_lost_desc": "โปรดตรวจสอบ Wi-Fi หรือข้อมูลมือถือของคุณ\nแอปจะกลับมาทำงานโดยอัตโนมัติเมื่อเชื่อมต่อแล้ว",
+    "network_retry_btn": "ลองอีกครั้ง",
+    "network_retry_failed": "ยังตรวจไม่พบการเชื่อมต่ออินเทอร์เน็ต โปรดตรวจสอบการตั้งค่า!"
   },
   "Indonesian": {
     "hello": "Halo!",
@@ -487,7 +511,11 @@
     "ask_dish_by_letter_hint": "💡 Anda dapat bertanya tentang hidangan apa pun dengan label hurufnya (misalnya, 'Ceritakan lebih banyak tentang Hidangan A').",
     "Selected": "Dipilih",
     "restaurant_map_title": "Peta Restoran",
-    "no_items_set_yet": "Belum ada bahan yang diatur."
+    "no_items_set_yet": "Belum ada bahan yang diatur.",
+    "network_lost_title": "Tidak Ada Koneksi Internet",
+    "network_lost_desc": "Silakan periksa Wi-Fi atau data seluler Anda.\nAplikasi akan otomatis pulih setelah terhubung.",
+    "network_retry_btn": "Coba Lagi",
+    "network_retry_failed": "Belum ada koneksi internet yang terdeteksi. Silakan periksa pengaturan!"
   },
   "Malay": {
     "hello": "Helo!",
@@ -557,7 +585,11 @@
     "ask_dish_by_letter_hint": "💡 Anda boleh bertanya tentang mana-mana hidangan menggunakan label hurufnya (cth. 'Beritahu saya lebih lanjut tentang Hidangan A').",
     "Selected": "Dipilih",
     "restaurant_map_title": "Peta Restoran",
-    "no_items_set_yet": "Belum ada bahan yang ditetapkan"
+    "no_items_set_yet": "Belum ada bahan yang ditetapkan",
+    "network_lost_title": "Tiada Sambungan Internet",
+    "network_lost_desc": "Sila periksa Wi-Fi atau data mudah alih anda.\nAplikasi akan menyambung semula secara automatik selepas disambungkan.",
+    "network_retry_btn": "Cuba Semula",
+    "network_retry_failed": "Tiada sambungan internet dikesan. Sila periksa tetapan anda!"
   },
   "Filipino": {
     "hello": "Kamusta!",
@@ -627,7 +659,11 @@
     "ask_dish_by_letter_hint": "💡 Maaari kang magtanong tungkol sa anumang pagkain gamit ang letter label nito (hal. 'Sabihin pa ang tungkol sa Pagkain A').",
     "Selected": "Napili",
     "restaurant_map_title": "Mapa ng Restaurant",
-    "no_items_set_yet": "Wala pang nakatakdang sangkap"
+    "no_items_set_yet": "Wala pang nakatakdang sangkap",
+    "network_lost_title": "Walang Koneksyon sa Internet",
+    "network_lost_desc": "Pakisuri ang iyong Wi-Fi o cellular mobile data.\nAwtomatikong magpapatuloy ang app kapag nakakonekta na.",
+    "network_retry_btn": "Subukan Muli",
+    "network_retry_failed": "Walang natukoy na koneksyon sa internet. Pakisuri ang iyong mga setting!"
   },
   "Spanish": {
     "hello": "¡Hola!",
@@ -697,7 +733,11 @@
     "ask_dish_by_letter_hint": "💡 Puedes preguntar sobre cualquier plato por su letra (ej. 'Cuéntame más sobre el Plato A').",
     "Selected": "Seleccionados",
     "restaurant_map_title": "Mapa de Restaurantes",
-    "no_items_set_yet": "Aún no se han configurado ingredientes"
+    "no_items_set_yet": "Aún no se han configurado ingredientes",
+    "network_lost_title": "Sin conexión a Internet",
+    "network_lost_desc": "Por favor, comprueba tu Wi-Fi o datos móviles.\nLa aplicación se reanudará automáticamente al conectarse.",
+    "network_retry_btn": "Reintentar",
+    "network_retry_failed": "No se detectó conexión a internet. ¡Por favor, revisa tus ajustes!"
   },
   "French": {
     "hello": "Bonjour !",
@@ -767,7 +807,11 @@
     "ask_dish_by_letter_hint": "💡 Vous pouvez poser des questions sur n'importe quel plat en utilisant sa lettre (ex. « En savoir plus sur le Plat A »).",
     "Selected": "Sélectionnés",
     "restaurant_map_title": "Carte des Restaurants",
-    "no_items_set_yet": "Aucun ingrédient défini pour le moment"
+    "no_items_set_yet": "Aucun ingrédient défini pour le moment",
+    "network_lost_title": "Aucune connexion Internet",
+    "network_lost_desc": "Veuillez vérifier votre Wi-Fi ou vos données mobiles.\nL'application reprendra automatiquement une fois connectée.",
+    "network_retry_btn": "Réessayer",
+    "network_retry_failed": "Aucune connexion Internet détectée. Veuillez vérifier vos paramètres !"
   },
   "German": {
     "hello": "Hallo!",
@@ -837,7 +881,11 @@
     "ask_dish_by_letter_hint": "💡 Sie können nach jedem Gericht anhand seines Buchstabens fragen (z. B. „Erzählen Sie mir mehr über Gericht A“).",
     "Selected": "Ausgewählt",
     "restaurant_map_title": "Restaurant-Karte",
-    "no_items_set_yet": "Noch keine Zutaten festgelegt"
+    "no_items_set_yet": "Noch keine Zutaten festgelegt",
+    "network_lost_title": "Keine Internetverbindung",
+    "network_lost_desc": "Bitte überprüfen Sie Ihr WLAN oder Ihre mobilen Daten.\nDie App wird automatisch fortgesetzt, sobald eine Verbindung besteht.",
+    "network_retry_btn": "Wiederholen",
+    "network_retry_failed": "Keine Internetverbindung erkannt. Bitte überprüfen Sie Ihre Einstellungen!"
   },
   "Hindi": {
     "hello": "नमस्ते!",
@@ -907,7 +955,11 @@
     "ask_dish_by_letter_hint": "💡 आप किसी भी व्यंजन के बारे में उसके अक्षर लेबल से पूछ सकते हैं (उदा. 'व्यंजन A के बारे में और बताएं')।",
     "Selected": "चयनित",
     "restaurant_map_title": "रेस्तरां मानचित्र",
-    "no_items_set_yet": "अभी तक कोई सामग्री सेट नहीं की गई है।"
+    "no_items_set_yet": "अभी तक कोई सामग्री सेट नहीं की गई है।",
+    "network_lost_title": "कोई इंटरनेट कनेक्शन नहीं है",
+    "network_lost_desc": "कृपया अपना वाई-फ़ाई या मोबाइल डेटा जांचें।\nकनेक्ट होने पर ऐप अपने आप सामान्य हो जाएगा।",
+    "network_retry_btn": "पुनः प्रयास करें",
+    "network_retry_failed": "कोई इंटरनेट कनेक्शन नहीं मिला। कृपया अपनी सेटिंग्स जांचें!"
   },
   "Myanmar": {
     "hello": "မင်္ဂလာပါ!",
@@ -977,6 +1029,10 @@
     "ask_dish_by_letter_hint": "💡 မည်သည့်ဟင်းလျာအကြောင်းကိုမဆို အက္ခရာကုဒ်ဖြင့် မေးမြန်းနိုင်ပါသည် (ဥပမာ- 'ဟင်းလျာ A အကြောင်း ပိုမိုပြောပြပါ')။",
     "Selected": "ရွေးချယ်ထားသော",
     "restaurant_map_title": "စားသောက်ဆိုင် မြေပုံ",
-    "no_items_set_yet": "ပါဝင်ပစ္စည်းများ မသတ်မှတ်ရသေးပါ။"
+    "no_items_set_yet": "ပါဝင်ပစ္စည်းများ မသတ်မှတ်ရသေးပါ။",
+    "network_lost_title": "အင်တာနက် ချိတ်ဆက်မှု မရှိပါ",
+    "network_lost_desc": "ကျေးဇူးပြု၍ သင်၏ Wi-Fi သို့မဟုတ် မိုဘိုင်းဒေတာကို စစ်ဆေးပါ။\nချိတ်ဆက်ပြီးသည်နှင့် အက်ပ်သည် အလိုအလျောက် ပြန်လည်အလုပ်လုပ်ပါမည်။",
+    "network_retry_btn": "ပြန်လည်ကြိုးစားမည်",
+    "network_retry_failed": "အင်တာနက် ချိတ်ဆက်မှု မတွေ့သေးပါ။ ဆက်တင်များကို စစ်ဆေးပါ!"
   }
 }
