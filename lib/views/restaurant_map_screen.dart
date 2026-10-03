@@ -589,8 +589,8 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
                 children: [
                   TileLayer(
                     urlTemplate:
-                        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-                    subdomains: const ['a', 'b', 'c', 'd'],
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'tw.edu.cjcu.csie.foreign_diet_helper',
                     keepBuffer: 6,
                     tileUpdateTransformer:
                         TileUpdateTransformers.debounce(
