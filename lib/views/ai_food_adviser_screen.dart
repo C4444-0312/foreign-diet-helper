@@ -42,13 +42,12 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
   final List<String> _cachedFavorites = [];
   final List<String> _cachedHated = [];
 
-  // 🌟 統一維護模型清單：移除會噴 404 的 -latest，加入穩定耐高負載的 2.0 與 1.5 正式版
+  // 🌟 模型清單
   static const List<String> _candidateModels = [
-    'gemini-3.6-flash',
-    'gemini-3.7-flash',
-    'gemini-2.0-flash',
-    'gemini-2.0-flash-lite',
-    'gemini-1.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    'gemini-2.5-flash',
+    'gemini-3.8-flash',
   ];
 
   @override
