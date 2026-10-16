@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
 import '../services/preference_service.dart';
 import 'start_screen.dart';
@@ -122,6 +123,28 @@ class _HomeScreenState extends State<HomeScreen> {
   String _t(String key) {
     if (_isLangLoading || _localizedTexts.isEmpty) return '...';
     return _localizedTexts[_currentLanguage]?[key] ?? _localizedTexts['English']?[key] ?? key;
+  }
+
+  // 🌟 開啟 Google 問卷表單網址函式
+  Future<void> _openSurveyUrl() async {
+    final Uri url = Uri.parse(
+      'https://docs.google.com/forms/d/e/1FAIpQLSfSh7ElMAprG8L3F-JrTG1sc6z8Aq1naG35VsD53hfz-5AVbg/viewform',
+    );
+    try {
+      final bool launched = await launchUrl(
+        url,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched) {
+        await launchUrl(url, mode: LaunchMode.platformDefault);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('無法開啟問卷網址: $e')),
+        );
+      }
+    }
   }
 
   void _showLanguagePicker() {
@@ -287,6 +310,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                 Expanded(
                                   child: Text(currentUser.displayName ?? 'User', style: const TextStyle(fontSize: 22, color: Colors.black87, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
                                 ),
+                                // 問卷按鈕（放置在登出鍵左側）
+                                IconButton(
+                                  icon: const Icon(Icons.assignment_outlined, color: Color(0xFF5F33E1), size: 22),
+                                  tooltip: '問卷調查',
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  onPressed: _openSurveyUrl,
+                                ),
+                                const SizedBox(width: 12),
+                                // 登出鍵
                                 IconButton(
                                   icon: const Icon(Icons.logout, color: Color(0xFF5F33E1)),
                                   padding: EdgeInsets.zero, 
