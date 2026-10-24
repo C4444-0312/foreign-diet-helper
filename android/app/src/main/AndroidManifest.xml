@@ -17,7 +17,7 @@
     <application
         android:label="foreign_diet_helper"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/launcher_icon"
         android:allowBackup="false"         
         android:fullBackupContent="false"
         >
