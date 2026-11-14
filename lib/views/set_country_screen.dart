@@ -1,7 +1,6 @@
 import 'dart:convert';
-import 'dart:ui';
-import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SetCountryScreen extends StatefulWidget {
@@ -36,7 +35,6 @@ class _SetCountryScreenState extends State<SetCountryScreen> {
     super.dispose();
   }
 
-  // 從 assets/data/countries.json 讀取完整世界國家名單
   Future<void> _loadCountriesFromJson() async {
     try {
       final String jsonContent = await rootBundle.loadString(
@@ -58,7 +56,6 @@ class _SetCountryScreenState extends State<SetCountryScreen> {
     }
   }
 
-  // 處理即時關鍵字搜尋過濾
   void _filterList() {
     final query = _searchController.text.toLowerCase();
     setState(() {
@@ -68,7 +65,6 @@ class _SetCountryScreenState extends State<SetCountryScreen> {
     });
   }
 
-  // 點擊國家卡片時，儲存並將資料打包傳回
   Future<void> _selectAndPop(String countryName) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('user_country', countryName);
@@ -88,179 +84,151 @@ class _SetCountryScreenState extends State<SetCountryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final double bottomInset = MediaQuery.paddingOf(context).bottom;
+
     return Scaffold(
       backgroundColor: const Color(0xFFFFFFFF),
       resizeToAvoidBottomInset: false,
-      body: Center(
-        child: FittedBox(
-          fit: BoxFit.contain,
-          child: SizedBox(
-            width: 375,
-            height: 812, // 回歸標準畫布高度規格
-            child: Stack(
+      body: Stack(
+        children: [
+          // ---------------- ✨ 背景 6 顆柔和擴散光暈球 ----------------
+          _buildSoftGlowOrb(
+            left: -50,
+            top: -40,
+            size: 180,
+            color: const Color(0xFF46F080),
+          ),
+          _buildSoftGlowOrb(
+            right: -60,
+            top: 310,
+            size: 240,
+            color: const Color(0xFFEDF046),
+          ),
+          _buildSoftGlowOrb(
+            right: -30,
+            top: 210,
+            size: 160,
+            color: const Color(0xFF7C46F0),
+          ),
+          _buildSoftGlowOrb(
+            left: 50,
+            top: 190,
+            size: 180,
+            color: const Color(0xFF5F27FF),
+          ),
+          _buildSoftGlowOrb(
+            left: -60,
+            top: 520,
+            size: 220,
+            color: const Color(0xFF46BDF0),
+          ),
+          _buildSoftGlowOrb(
+            right: 40,
+            bottom: 30,
+            size: 160,
+            color: const Color(0xFFF0B646),
+          ),
+
+          // ---------------- 📱 主體響應式版面 ----------------
+          SafeArea(
+            bottom: false,
+            child: Column(
               children: [
-                // ---------------- ✨ 背景 6 顆幻彩高斯模糊發光球 ----------------
-                _buildBlurEllipse(
-                  left: -16,
-                  top: -14,
-                  width: 70,
-                  height: 70,
-                  blurRadius: 75,
-                  colors: const [Color(0xFF46F080), Color(0x2646F08A)],
-                ),
-                _buildBlurEllipse(
-                  left: 304,
-                  top: 331,
-                  width: 118,
-                  height: 118,
-                  blurRadius: 75,
-                  colors: const [Color(0xFFEDF046), Color(0x26F0E946)],
-                ),
-                _buildBlurEllipse(
-                  left: 333,
-                  top: 232,
-                  width: 60,
-                  height: 60,
-                  blurRadius: 75,
-                  colors: const [Color(0xFF7C46F0), Color(0x267C46F0)],
-                ),
-                _buildBlurEllipse(
-                  left: 72,
-                  top: 210,
-                  width: 74,
-                  height: 74,
-                  blurRadius: 75,
-                  colors: const [Color(0xFF5F27FF), Color(0xFFCAB8FF)],
-                ),
-                _buildBlurEllipse(
-                  left: -29,
-                  top: 540,
-                  width: 96,
-                  height: 96,
-                  blurRadius: 75,
-                  colors: const [Color(0xFF46BDF0), Color(0x2646B3F0)],
-                ),
-                _buildBlurEllipse(
-                  left: 240,
-                  top: 740,
-                  width: 58,
-                  height: 58,
-                  blurRadius: 65,
-                  colors: const [Color(0xFFF0B646), Color(0x26F0CB46)],
-                ),
-
-                // ---------------- 💜 中間橫向粉紫色 Banner ----------------
-                Positioned(
-                  left: -12,
-                  top: 90,
-                  width: 396,
-                  height: 68,
-                  child: Container(
-                    color: const Color(0xFFA5A7FF),
+                // 頂部導航列（對齊狀態列下方，左右對稱）
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
                   ),
-                ),
-
-                // ---------------- 🔍 頂部導航區域 ----------------
-                Positioned(
-                  left: 23,
-                  top: 51,
-                  width: 24,
-                  height: 24,
-                  child: GestureDetector(
-                    onTap: () {
-                      Navigator.pop(context, {
-                        'country': _chosenCountry,
-                        'switchTab': 3,
-                      });
-                    },
-                    child: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: Color(0xFF24252C),
-                      size: 18,
-                    ),
-                  ),
-                ),
-
-                // 標題與搜尋模式互斥渲染
-                _isSearching
-                    ? Positioned(
-                        left: 60,
-                        top: 44,
-                        width: 210,
-                        height: 38,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF5F7FA),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: TextField(
-                            controller: _searchController,
-                            autofocus: true,
-                            style: const TextStyle(
-                              fontFamily: 'Lexend Deca',
-                              fontSize: 15,
-                            ),
-                            decoration: const InputDecoration(
-                              border: InputBorder.none,
-                              contentPadding: EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              hintText: 'Search country...',
-                              hintStyle: TextStyle(color: Color(0xFF6E6A7C)),
-                            ),
-                          ),
-                        ),
-                      )
-                    : Positioned(
-                        left: 50,
-                        top: 51,
-                        width: 275,
-                        height: 24,
-                        child: const Text(
-                          'Country',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: 'Lexend Deca',
-                            fontWeight: FontWeight.w600,
-                            fontSize: 19,
+                  child: SizedBox(
+                    height: 44,
+                    child: Row(
+                      children: [
+                        IconButton(
+                          icon: const Icon(
+                            Icons.arrow_back_ios_new_rounded,
                             color: Color(0xFF24252C),
+                            size: 20,
                           ),
+                          onPressed: () {
+                            Navigator.pop(context, {
+                              'country': _chosenCountry,
+                              'switchTab': 3,
+                            });
+                          },
                         ),
-                      ),
-
-                // 右側搜尋/關閉按鈕
-                Positioned(
-                  left: 280,
-                  top: 43,
-                  width: 40,
-                  height: 40,
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    icon: Icon(
-                      _isSearching ? Icons.close_rounded : Icons.search_rounded,
-                      color: const Color(0xFF1E1E1E),
-                      size: 26,
+                        Expanded(
+                          child: _isSearching
+                              ? Container(
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF5F7FA),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: TextField(
+                                    controller: _searchController,
+                                    autofocus: true,
+                                    style: const TextStyle(
+                                      fontFamily: 'Lexend Deca',
+                                      fontSize: 15,
+                                    ),
+                                    decoration: const InputDecoration(
+                                      border: InputBorder.none,
+                                      contentPadding: EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 10,
+                                      ),
+                                      hintText: 'Search country...',
+                                      hintStyle: TextStyle(
+                                        color: Color(0xFF6E6A7C),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : const Text(
+                                  'Country',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontFamily: 'Lexend Deca',
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 19,
+                                    color: Color(0xFF24252C),
+                                  ),
+                                ),
+                        ),
+                        IconButton(
+                          icon: Icon(
+                            _isSearching
+                                ? Icons.close_rounded
+                                : Icons.search_rounded,
+                            color: const Color(0xFF1E1E1E),
+                            size: 26,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              if (_isSearching) {
+                                _isSearching = false;
+                                _searchController.clear();
+                              } else {
+                                _isSearching = true;
+                              }
+                            });
+                          },
+                        ),
+                      ],
                     ),
-                    onPressed: () {
-                      setState(() {
-                        if (_isSearching) {
-                          _isSearching = false;
-                          _searchController.clear();
-                        } else {
-                          _isSearching = true;
-                        }
-                      });
-                    },
                   ),
                 ),
 
-                // ---------------- 📦 國家列表滾動區 (延伸到底部) ----------------
-                Positioned(
-                  left: 16,
-                  top: 157,
-                  width: 340,
-                  height: 655, // 移除導覽列後，擴展高度填滿畫面下緣 (812 - 157)
+                // 橫向粉紫色 Banner（滿版無白邊）
+                Container(
+                  width: double.infinity,
+                  height: 68,
+                  color: const Color(0xFFA5A7FF),
+                ),
+
+                // 國家列表滾動區
+                Expanded(
                   child: _isLoading
                       ? const Center(
                           child: CircularProgressIndicator(
@@ -268,131 +236,124 @@ class _SetCountryScreenState extends State<SetCountryScreen> {
                           ),
                         )
                       : _filteredCountries.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'No results found',
-                            style: TextStyle(
-                              fontFamily: 'Lexend Deca',
-                              color: Color(0xFF6E6A7C),
-                            ),
-                          ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.only(top: 16, bottom: 24),
-                          itemCount: _filteredCountries.length,
-                          itemBuilder: (context, index) {
-                            final String country = _filteredCountries[index];
-                            final bool isChecked = _chosenCountry == country;
-
-                            return GestureDetector(
-                              onTap: () => _selectAndPop(country),
-                              child: Container(
-                                width: 300,
-                                height: 66,
-                                margin: const EdgeInsets.only(bottom: 14),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(15),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.04,
-                                      ),
-                                      offset: const Offset(0, 4),
-                                      blurRadius: 32,
-                                    ),
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.15,
-                                      ),
-                                      offset: const Offset(0, 4),
-                                      blurRadius: 4,
-                                    ),
-                                  ],
+                          ? const Center(
+                              child: Text(
+                                'No results found',
+                                style: TextStyle(
+                                  fontFamily: 'Lexend Deca',
+                                  color: Color(0xFF6E6A7C),
                                 ),
-                                child: Stack(
-                                  children: [
-                                    // 國家名稱文字
-                                    Positioned(
-                                      left: 56,
-                                      top: 23,
-                                      child: Text(
-                                        country,
-                                        style: const TextStyle(
-                                          fontFamily: 'Lexend Deca',
-                                          fontWeight: FontWeight.w400,
-                                          fontSize: 14,
-                                          color: Color(0xFF24252C),
-                                        ),
-                                      ),
-                                    ),
+                              ),
+                            )
+                          : ListView.builder(
+                              padding: EdgeInsets.fromLTRB(
+                                20,
+                                16,
+                                20,
+                                bottomInset + 24,
+                              ),
+                              itemCount: _filteredCountries.length,
+                              itemBuilder: (context, index) {
+                                final String country =
+                                    _filteredCountries[index];
+                                final bool isChecked =
+                                    _chosenCountry == country;
 
-                                    // 右側單選鈕框
-                                    Positioned(
-                                      left: 233,
-                                      top: 9,
-                                      width: 48,
-                                      height: 48,
-                                      child: Center(
-                                        child: Icon(
+                                return GestureDetector(
+                                  onTap: () => _selectAndPop(country),
+                                  child: Container(
+                                    height: 66,
+                                    margin: const EdgeInsets.only(bottom: 14),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 24,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(15),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.04,
+                                          ),
+                                          offset: const Offset(0, 4),
+                                          blurRadius: 32,
+                                        ),
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.12,
+                                          ),
+                                          offset: const Offset(0, 4),
+                                          blurRadius: 4,
+                                        ),
+                                      ],
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            country,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontFamily: 'Lexend Deca',
+                                              fontWeight: FontWeight.w400,
+                                              fontSize: 15,
+                                              color: Color(0xFF24252C),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Icon(
                                           isChecked
-                                              ? Icons.radio_button_checked_rounded
+                                              ? Icons
+                                                  .radio_button_checked_rounded
                                               : Icons.radio_button_off_rounded,
                                           color: isChecked
                                               ? const Color(0xFF6750A4)
                                               : const Color(0xFF49454F),
                                           size: 24,
                                         ),
-                                      ),
+                                      ],
                                     ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                                  ),
+                                );
+                              },
+                            ),
                 ),
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  // 背景高斯模糊球渲染器
-  Widget _buildBlurEllipse({
-    required double left,
-    required double top,
-    required double width,
-    required double height,
-    required double blurRadius,
-    required List<Color> colors,
+  // 柔和擴散光暈渲染器（無硬邊界）
+  Widget _buildSoftGlowOrb({
+    double? left,
+    double? right,
+    double? top,
+    double? bottom,
+    required double size,
+    required Color color,
   }) {
     return Positioned(
       left: left,
+      right: right,
       top: top,
-      width: width,
-      height: height,
-      child: Container(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: colors,
-          ),
-        ),
+      bottom: bottom,
+      width: size,
+      height: size,
+      child: IgnorePointer(
         child: Container(
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: colors[0].withValues(alpha: 0.25),
-                blurRadius: blurRadius,
-                spreadRadius: blurRadius / 2,
-              ),
-            ],
+            gradient: RadialGradient(
+              colors: [
+                color.withValues(alpha: 0.35),
+                color.withValues(alpha: 0.0),
+              ],
+            ),
           ),
         ),
       ),
