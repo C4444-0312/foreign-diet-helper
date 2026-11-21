@@ -52,10 +52,9 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
   Map<String, bool> _dishInDatabase = {}; 
 
   static const List<String> _candidateModels = [
-    'gemini-2.5-flash-lite',
+    'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
-    'gemini-2.5-flash',
-    'gemini-3.8-flash',
+    'gemini-2.5-flash-lite'
   ];
 
   @override
@@ -214,12 +213,12 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
         "contents": [
           {
             "parts": [
-              {
+{
                 "text": "You are an AI Dining Assistant. Analyze this menu image visually and perform a complete extraction and short description in one single step.\n\n"
                         "Strict Instructions:\n"
                         "1. Double-Column Scan: Scan systematically from left-to-right, top-to-bottom. Extract EVERY single eatable dish.\n"
-                        "2. Noise Filtering: Automatically IGNORE restaurant names, prices, checkboxes, etc.\n"
-                        "3. Menu Name Normalization: Correct characters into standard Traditional Chinese (Taiwan) names.\n"
+                        "2. Noise Filtering: Automatically IGNORE restaurant names, prices, checkboxes, table numbers, etc.\n"
+                        "3. Category & Base-Dish Combination (CRITICAL): Taiwanese menus often list toppings, flavors, or add-ons under a category header (e.g., '加蛋', '加蔬菜', '加起士' under '原味抓餅'; '巧克力', '花生' under '吐司/厚片/鬆餅'; '蘑菇', '黑胡椒' under '鐵板麵'). Whenever a sub-item is an add-on, flavor, or incomplete modifier, you MUST combine its parent category/base dish into 'original_name' so every item is a complete standalone dish name (e.g., output '抓餅加蛋', '抓餅加蔬菜', '巧克力吐司/厚片/鬆餅', '蘑菇鐵板麵' instead of just '加蛋', '巧克力', or '蘑菇'). Also normalize characters into standard Traditional Chinese (Taiwan).\n"
                         "4. Short Description: For each dish, provide a concise description in '$_currentLanguage'.\n"
                         "5. Crucial Speed Limit: Each description MUST be strictly under 10-12 words.\n"
                         "6. Never output any Simplified Chinese characters.\n"
