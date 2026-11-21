@@ -42,7 +42,8 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
 
   bool _isCameraInitializing = false;
   bool _isMenuAnalyzing = false;
-
+  bool _cameraPermissionDenied = false; // 🌟 新增：紀錄相機權限是否被拒絕
+  
   String _selectedDish = "";
   List<String> _dishes = [];
   Map<String, String> _dishDescriptions = {};
@@ -95,51 +96,65 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
     }
   }
 
-  Future<void> _initializeCamera() async {
-    if (!widget.isActive || _isCameraInitializing) return;
-    if (_cameraController != null && _cameraController!.value.isInitialized) return;
+Future<void> _initializeCamera() async {
+  // 🌟 若已確認權限被拒，不再重複觸發初始化迴圈
+  if (!widget.isActive || _isCameraInitializing || _cameraPermissionDenied) return;
+  if (_cameraController != null && _cameraController!.value.isInitialized) return;
 
-    setState(() { _isCameraInitializing = true; });
+  setState(() { _isCameraInitializing = true; });
 
-    try {
-      _cameras = await availableCameras();
-      if (_cameras != null && _cameras!.isNotEmpty) {
-        if (!widget.isActive || _currentState != ScannerState.capture) {
-          setState(() { _isCameraInitializing = false; });
-          return;
-        }
-
-        final controller = CameraController(
-          _cameras![0], ResolutionPreset.high, 
-          imageFormatGroup: ImageFormatGroup.jpeg, enableAudio: false,
-        );
-
-        _cameraController = controller;
-        await controller.initialize();
-
-        if (!mounted || !widget.isActive || _currentState != ScannerState.capture) {
-          await controller.dispose();
-          _cameraController = null;
-          setState(() { _isCameraInitializing = false; });
-          return;
-        }
-
-        try {
-          await controller.setFlashMode(FlashMode.off);
-          _isFlashOn = false;
-          _supportFlash = true;
-        } catch (_) {
-          _supportFlash = false;
-        }
-
-        setState(() { _isCameraInitialized = true; });
+  try {
+    _cameras = await availableCameras();
+    if (_cameras != null && _cameras!.isNotEmpty) {
+      if (!widget.isActive || _currentState != ScannerState.capture) {
+        setState(() { _isCameraInitializing = false; });
+        return;
       }
-    } catch (e) {
-      debugPrint("初始化相機失敗: $e");
-    } finally {
-      if (mounted) setState(() { _isCameraInitializing = false; });
+
+      final controller = CameraController(
+        _cameras![0], ResolutionPreset.high,
+        imageFormatGroup: ImageFormatGroup.jpeg, enableAudio: false,
+      );
+
+      _cameraController = controller;
+      await controller.initialize();
+
+      if (!mounted || !widget.isActive || _currentState != ScannerState.capture) {
+        await controller.dispose();
+        _cameraController = null;
+        setState(() { _isCameraInitializing = false; });
+        return;
+      }
+
+      try {
+        await controller.setFlashMode(FlashMode.off);
+        _isFlashOn = false;
+        _supportFlash = true;
+      } catch (_) {
+        _supportFlash = false;
+      }
+
+      setState(() {
+        _isCameraInitialized = true;
+        _cameraPermissionDenied = false;
+      });
     }
+  } on CameraException catch (e) {
+    debugPrint("初始化相機失敗: $e");
+    // 🌟 捕獲權限拒絕錯誤，停止無限重試
+    if (e.code == 'CameraAccessDenied' || e.code == 'CameraAccessDeniedWithoutPrompt') {
+      if (mounted) {
+        setState(() {
+          _cameraPermissionDenied = true;
+        });
+      }
+    }
+  } catch (e) {
+    debugPrint("初始化相機失敗: $e");
+  } finally {
+    if (mounted) setState(() { _isCameraInitializing = false; });
   }
+}
 
   Future<void> _deinitializeCamera() async {
     if (_cameraController != null) {
