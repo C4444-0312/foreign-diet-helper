@@ -44,10 +44,9 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
 
   // 🌟 模型清單
   static const List<String> _candidateModels = [
-    'gemini-2.5-flash-lite',
+    'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
-    'gemini-2.5-flash',
-    'gemini-3.8-flash',
+    'gemini-2.5-flash-lite'
   ];
 
   @override
@@ -225,34 +224,36 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
           dishesPromptList.add('- "$dish" (NOT in Database. Predict standard ingredients)');
         }
       }
-
-      final String prompt = """
+final int totalDishesCount = widget.scannedDishes!.length;
+final String prompt = """
 You are an AI Dining Assistant. The user's interface language is "$_currentLanguage".
 The user has the following food preferences:
 - Favorite Ingredients: ${_cachedFavorites.isEmpty ? 'None' : _cachedFavorites.join(', ')}
 - Hated Ingredients: ${_cachedHated.isEmpty ? 'None' : _cachedHated.join(', ')}
 
-Please evaluate the following dishes based ONLY on the user's taste and favorite/hated food preferences:
+Please evaluate ALL $totalDishesCount dishes below based ONLY on the user's taste and favorite/hated food preferences:
 ${dishesPromptList.join('\n')}
 
 Strict Instructions:
-1. STRICT GUARDRAIL: DO NOT mention food allergies, allergic reactions, medical restrictions, or guarantee that food is 100% safe. Focus strictly on culinary match, flavor profiles, and preference compatibility.
-2. Match Percentage (0-100%): Calculate match score. If a dish contains any hated ingredient, drop score significantly.
-3. Ingredients Summary: Briefly list key ingredients in the user's preferred language.
-4. Warning message: If it contains hated ingredients, state so politely (e.g., 'Contains Peanuts'). Otherwise, leave empty.
+1. COMPLETENESS (CRITICAL): There are exactly $totalDishesCount dishes in the input list. Your "recommendations" array MUST contain ALL $totalDishesCount dishes in the EXACT SAME ORDER (from first to last). NEVER skip, merge, or truncate any dish. Keep each "ingredients_summary" concise (5-8 words max) so all $totalDishesCount items fit cleanly.
+2. STRICT GUARDRAIL: DO NOT mention food allergies, allergic reactions, medical restrictions, or guarantee that food is 100% safe. Focus strictly on culinary match, flavor profiles, and preference compatibility.
+3. Match Percentage (0-100%): Calculate match score. If a dish contains any hated ingredient, drop score below 50%.
+4. Ingredients Summary: Briefly list key ingredients in "$_currentLanguage".
+5. Warning message: If it contains hated ingredients, state so politely in "$_currentLanguage" (e.g., 'Contains Peanuts'). Otherwise, return an empty string "".
 
 Output exact JSON schema:
 {
   "analysis_intro": "2-sentence menu overview analyzing options based on likes/dislikes.",
   "recommendations": [
-    {"dish_name": "Dish name", "match_percentage": 95, "ingredients_summary": "Ingredients list", "warning_msg": "Note if contains hated ingredients"}
+    {"dish_name": "Exact dish name with letter code", "match_percentage": 95, "ingredients_summary": "Short ingredients list", "warning_msg": ""}
   ]
 }
 """;
-
       final String rawJsonText = await _callGeminiApi({
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
+          "maxOutputTokens": 8192,
+          "thinkingConfig": {"thinkingBudget": 0},
           "responseMimeType": "application/json",
           "responseSchema": {
             "type": "OBJECT",
@@ -275,7 +276,7 @@ Output exact JSON schema:
             "required": ["analysis_intro", "recommendations"]
           }
         }
-      }, timeoutSec: 40);
+      }, timeoutSec: 50);
 
       String cleanedJson = rawJsonText;
       if (cleanedJson.startsWith("```")) {
@@ -664,10 +665,10 @@ STRICT INSTRUCTIONS:
         _buildChatBubble(introText, isUser: false),
         const SizedBox(height: 8),
         ...recommendations.map((rec) {
-          final String dishName = rec['dish_name'] ?? '';
+          final String dishName = (rec['dish_name'] ?? '').toString().trim();
           final int matchPercentage = rec['match_percentage'] ?? 0;
-          final String ingredients = rec['ingredients_summary'] ?? '';
-          final String warning = rec['warning_msg'] ?? '';
+          final String ingredients = (rec['ingredients_summary'] ?? '').toString().trim();
+          final String warning = (rec['warning_msg'] ?? '').toString().trim();
 
           Color cardBg; Color titleColor; Color descColor; Color badgeColor;
 
