@@ -7,7 +7,7 @@ class SetLanguageScreen extends StatefulWidget {
   const SetLanguageScreen({super.key, required this.selectedLanguage});
 
   @override
-  State createState() => _SetLanguageScreenState();
+  State<SetLanguageScreen> createState() => _SetLanguageScreenState();
 }
 
 class _LanguageOption {
@@ -17,7 +17,7 @@ class _LanguageOption {
   const _LanguageOption(this.display, this.key);
 }
 
-class _SetLanguageScreenState extends State {
+class _SetLanguageScreenState extends State<SetLanguageScreen> {
   late String _chosenLanguage;
   bool _isSearching = false;
   final TextEditingController _searchController = TextEditingController();
@@ -39,12 +39,12 @@ class _SetLanguageScreenState extends State {
     _LanguageOption('Hindi', 'Hindi'),
   ];
 
-  var _filteredLanguages = _allLanguages;
+  List<_LanguageOption> _filteredLanguages = _allLanguages;
 
   @override
   void initState() {
     super.initState();
-    _chosenLanguage = (widget as SetLanguageScreen).selectedLanguage;
+    _chosenLanguage = widget.selectedLanguage;
     _filteredLanguages = _allLanguages;
     _searchController.addListener(_filterList);
   }
@@ -68,7 +68,7 @@ class _SetLanguageScreenState extends State {
     });
   }
 
-  Future _selectAndPop(String languageKey) async {
+  Future<void> _selectAndPop(String languageKey) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('user_language', languageKey);
     setState(() {
@@ -94,41 +94,47 @@ class _SetLanguageScreenState extends State {
       resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
-          _buildSoftGlowOrb(
-            left: -50,
-            top: -40,
-            size: 180,
-            color: const Color(0xFF46F080),
-          ),
-          _buildSoftGlowOrb(
-            right: -60,
-            top: 310,
-            size: 240,
-            color: const Color(0xFFEDF046),
-          ),
-          _buildSoftGlowOrb(
-            right: -30,
-            top: 210,
-            size: 160,
-            color: const Color(0xFF7C46F0),
-          ),
-          _buildSoftGlowOrb(
-            left: 50,
-            top: 190,
-            size: 180,
-            color: const Color(0xFF5F27FF),
-          ),
-          _buildSoftGlowOrb(
-            left: -60,
-            top: 520,
-            size: 220,
-            color: const Color(0xFF46BDF0),
-          ),
-          _buildSoftGlowOrb(
-            right: 40,
-            bottom: 30,
-            size: 160,
-            color: const Color(0xFFF0B646),
+          RepaintBoundary(
+            child: Stack(
+              children: [
+                _buildSoftGlowOrb(
+                  left: -50,
+                  top: -40,
+                  size: 180,
+                  color: const Color(0xFF46F080),
+                ),
+                _buildSoftGlowOrb(
+                  right: -60,
+                  top: 310,
+                  size: 240,
+                  color: const Color(0xFFEDF046),
+                ),
+                _buildSoftGlowOrb(
+                  right: -30,
+                  top: 210,
+                  size: 160,
+                  color: const Color(0xFF7C46F0),
+                ),
+                _buildSoftGlowOrb(
+                  left: 50,
+                  top: 190,
+                  size: 180,
+                  color: const Color(0xFF5F27FF),
+                ),
+                _buildSoftGlowOrb(
+                  left: -60,
+                  top: 520,
+                  size: 220,
+                  color: const Color(0xFF46BDF0),
+                ),
+                _buildSoftGlowOrb(
+                  right: 40,
+                  bottom: 30,
+                  size: 160,
+                  color: const Color(0xFFF0B646),
+                ),
+              ],
+            ),
           ),
           SafeArea(
             bottom: false,
@@ -235,17 +241,17 @@ class _SetLanguageScreenState extends State {
                           ),
                         )
                       : ListView.builder(
+                          itemExtent: 80,
                           padding: EdgeInsets.fromLTRB(
                             20,
                             16,
                             20,
-                            bottomInset + 24,
+                            _isSearching ? 300 : bottomInset + 24,
                           ),
                           itemCount: _filteredLanguages.length,
                           itemBuilder: (context, index) {
                             final lang = _filteredLanguages[index];
-                            final bool isChecked =
-                                _chosenLanguage == lang.key;
+                            final bool isChecked = _chosenLanguage == lang.key;
 
                             return GestureDetector(
                               onTap: () => _selectAndPop(lang.key),
@@ -261,17 +267,10 @@ class _SetLanguageScreenState extends State {
                                   boxShadow: [
                                     BoxShadow(
                                       color: Colors.black.withValues(
-                                        alpha: 0.04,
+                                        alpha: 0.06,
                                       ),
-                                      offset: const Offset(0, 4),
-                                      blurRadius: 32,
-                                    ),
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.12,
-                                      ),
-                                      offset: const Offset(0, 4),
-                                      blurRadius: 4,
+                                      offset: const Offset(0, 3),
+                                      blurRadius: 8,
                                     ),
                                   ],
                                 ),

@@ -39,7 +39,7 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
   bool _isCameraInitialized = false;
   bool _isFlashOn = false;
   bool _supportFlash = true; 
-
+  bool _needsReinitAfterResume = false; // 🌟 新增：記錄等待權限期間是否已切回前景
   bool _isCameraInitializing = false;
   bool _isMenuAnalyzing = false;
   bool _cameraPermissionDenied = false; // 🌟 新增：紀錄相機權限是否被拒絕
@@ -97,71 +97,122 @@ class _MenuScannerScreenState extends State<MenuScannerScreen> with WidgetsBindi
   }
 
 Future<void> _initializeCamera() async {
-  // 🌟 若已確認權限被拒，不再重複觸發初始化迴圈
-  if (!widget.isActive || _isCameraInitializing || _cameraPermissionDenied) return;
-  if (_cameraController != null && _cameraController!.value.isInitialized) return;
+    if (!widget.isActive || _isCameraInitializing || _cameraPermissionDenied) return;
+    if (_cameraController != null && _cameraController!.value.isInitialized) return;
 
-  setState(() { _isCameraInitializing = true; });
+    setState(() {
+      _isCameraInitializing = true;
+    });
 
-  try {
-    _cameras = await availableCameras();
-    if (_cameras != null && _cameras!.isNotEmpty) {
-      if (!widget.isActive || _currentState != ScannerState.capture) {
-        setState(() { _isCameraInitializing = false; });
-        return;
-      }
+    CameraController? controller;
 
-      final controller = CameraController(
-        _cameras![0], ResolutionPreset.high,
-        imageFormatGroup: ImageFormatGroup.jpeg, enableAudio: false,
-      );
+    try {
+      _cameras = await availableCameras();
+      if (_cameras != null && _cameras!.isNotEmpty) {
+        if (!widget.isActive || _currentState != ScannerState.capture) {
+          return;
+        }
 
-      _cameraController = controller;
-      await controller.initialize();
+        controller = CameraController(
+          _cameras![0],
+          ResolutionPreset.high,
+          imageFormatGroup: ImageFormatGroup.jpeg,
+          enableAudio: false,
+        );
 
-      if (!mounted || !widget.isActive || _currentState != ScannerState.capture) {
-        await controller.dispose();
-        _cameraController = null;
-        setState(() { _isCameraInitializing = false; });
-        return;
-      }
+        _cameraController = controller;
+        await controller.initialize();
 
-      try {
-        await controller.setFlashMode(FlashMode.off);
-        _isFlashOn = false;
-        _supportFlash = true;
-      } catch (_) {
-        _supportFlash = false;
-      }
+        // 若初始化完成時已離開頁面、退到背景或物件已銷毀，則釋放相機
+        final lifecycleState = WidgetsBinding.instance.lifecycleState;
+        final bool isAppInBackground =
+            lifecycleState == AppLifecycleState.paused ||
+            lifecycleState == AppLifecycleState.detached;
 
-      setState(() {
-        _isCameraInitialized = true;
-        _cameraPermissionDenied = false;
-      });
-    }
-  } on CameraException catch (e) {
-    debugPrint("初始化相機失敗: $e");
-    // 🌟 捕獲權限拒絕錯誤，停止無限重試
-    if (e.code == 'CameraAccessDenied' || e.code == 'CameraAccessDeniedWithoutPrompt') {
-      if (mounted) {
+        if (!mounted ||
+            !widget.isActive ||
+            _currentState != ScannerState.capture ||
+            isAppInBackground ||
+            _cameraController != controller) {
+          await controller.dispose();
+          if (_cameraController == controller) {
+            _cameraController = null;
+          }
+          return;
+        }
+
+        try {
+          await controller.setFlashMode(FlashMode.off);
+          _isFlashOn = false;
+          _supportFlash = true;
+        } catch (_) {
+          _supportFlash = false;
+        }
+
         setState(() {
-          _cameraPermissionDenied = true;
+          _isCameraInitialized = true;
+          _cameraPermissionDenied = false;
+          _needsReinitAfterResume = false;
         });
       }
-    }
-  } catch (e) {
-    debugPrint("初始化相機失敗: $e");
-  } finally {
-    if (mounted) setState(() { _isCameraInitializing = false; });
-  }
-}
+    } on CameraException catch (e) {
+      debugPrint("初始化相機失敗: $e");
+      if (controller != null) {
+        await controller.dispose();
+        if (_cameraController == controller) {
+          _cameraController = null;
+        }
+      }
+      if (e.code == 'CameraAccessDenied' ||
+          e.code == 'CameraAccessDeniedWithoutPrompt') {
+        if (mounted) {
+          setState(() {
+            _cameraPermissionDenied = true;
+            _needsReinitAfterResume = false;
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint("初始化相機失敗: $e");
+      if (controller != null) {
+        await controller.dispose();
+        if (_cameraController == controller) {
+          _cameraController = null;
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isCameraInitializing = false;
+        });
 
-  Future<void> _deinitializeCamera() async {
-    if (_cameraController != null) {
-      final controller = _cameraController;
-      _cameraController = null; 
-      if (mounted) setState(() { _isCameraInitialized = false; });
-      await controller!.dispose();
+        // 🌟 若使用者按確認後已切回前景，但前一次初始化剛好失敗或被取消，立即補初始化一次
+        if (_needsReinitAfterResume &&
+            !_isCameraInitialized &&
+            !_cameraPermissionDenied &&
+            widget.isActive &&
+            _currentState == ScannerState.capture) {
+          _needsReinitAfterResume = false;
+          Future.microtask(() => _initializeCamera());
+        }
+      }
+    }
+  }
+
+Future<void> _deinitializeCamera() async {
+    final controller = _cameraController;
+    _cameraController = null;
+    if (mounted && _isCameraInitialized) {
+      setState(() {
+        _isCameraInitialized = false;
+      });
+    }
+    if (controller != null) {
+      try {
+        await controller.dispose();
+      } catch (e) {
+        debugPrint("釋放相機資源錯誤: $e");
+      }
     }
   }
 
@@ -186,10 +237,20 @@ Future<void> _initializeCamera() async {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive) {
-      _deinitializeCamera();
+    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
+      // 🌟 正在初始化（例如系統正在顯示相機權限彈窗）時，不可提早銷毀 controller
+      if (!_isCameraInitializing) {
+        _deinitializeCamera();
+      }
     } else if (state == AppLifecycleState.resumed) {
-      if (widget.isActive && _currentState == ScannerState.capture) _initializeCamera();
+      if (widget.isActive && _currentState == ScannerState.capture) {
+        if (_isCameraInitializing) {
+          // 若按下允許時初始化尚未結束，標記結束後若未成功則自動補啟
+          _needsReinitAfterResume = true;
+        } else {
+          _initializeCamera();
+        }
+      }
     }
   }
 
@@ -206,14 +267,37 @@ Future<void> _initializeCamera() async {
   }
 
   Future<void> _takePicture() async {
-    if (_cameraController == null || !_cameraController!.value.isInitialized || _cameraController!.value.isTakingPicture) return;
+    if (_cameraPermissionDenied) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_t('camera_permission_desc')),
+            backgroundColor: const Color(0xFFD33925),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+
+    if (_cameraController == null ||
+        !_cameraController!.value.isInitialized ||
+        _cameraController!.value.isTakingPicture) {
+      return;
+    }
+
     try {
       final XFile picture = await _cameraController!.takePicture();
       final Uint8List bytes = await picture.readAsBytes();
-      await _deinitializeCamera(); 
+      await _deinitializeCamera();
       if (!mounted) return;
-      setState(() { _imageBytes = bytes; _currentState = ScannerState.confirm; });
-    } catch (e) { debugPrint("拍攝照片失敗: $e"); }
+      setState(() {
+        _imageBytes = bytes;
+        _currentState = ScannerState.confirm;
+      });
+    } catch (e) {
+      debugPrint("拍攝照片失敗: $e");
+    }
   }
 
   // ==================== 🧠 核心: Gemini 多模態視覺分析（優化調用與快取查詢）====================
@@ -484,33 +568,130 @@ Future<void> _initializeCamera() async {
                   builder: (context, constraints) {
                     final double cameraRatio = _cameraController!.value.aspectRatio;
                     return SizedBox(
-                      width: constraints.maxWidth, height: constraints.maxHeight,
+                      width: constraints.maxWidth,
+                      height: constraints.maxHeight,
                       child: FittedBox(
-                        fit: BoxFit.cover, 
-                        child: SizedBox(width: constraints.maxWidth, height: constraints.maxWidth * cameraRatio, child: CameraPreview(_cameraController!)),
+                        fit: BoxFit.cover,
+                        child: SizedBox(
+                          width: constraints.maxWidth,
+                          height: constraints.maxWidth * cameraRatio,
+                          child: CameraPreview(_cameraController!),
+                        ),
                       ),
                     );
                   },
                 )
-              : const Center(child: CircularProgressIndicator(color: Color(0xFF5F33E1))),
+              : _cameraPermissionDenied
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.1),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.no_photography_rounded,
+                                color: Color(0xFFC2B2FF),
+                                size: 42,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              _t('camera_permission_title'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              _t('camera_permission_desc'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 13,
+                                height: 1.45,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                setState(() {
+                                  _cameraPermissionDenied = false;
+                                });
+                                _initializeCamera();
+                              },
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: Text(_t('camera_permission_retry')),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF5F33E1),
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 10,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : const Center(
+                      child: CircularProgressIndicator(color: Color(0xFF5F33E1)),
+                    ),
         ),
         const SizedBox(height: 40),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            _buildCircleButton(icon: Icons.image_rounded, color: const Color(0xFF5F33E1), onTap: _pickFromGallery),
+            _buildCircleButton(
+              icon: Icons.image_rounded,
+              color: const Color(0xFF5F33E1),
+              onTap: _pickFromGallery,
+            ),
             GestureDetector(
-              onTap: _takePicture, behavior: HitTestBehavior.opaque,
+              onTap: _takePicture,
+              behavior: HitTestBehavior.opaque,
               child: Container(
-                width: 84, height: 84,
-                decoration: BoxDecoration(color: const Color(0xFFC2B2FF), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 4)),
+                width: 84,
+                height: 84,
+                decoration: BoxDecoration(
+                  color: _cameraPermissionDenied
+                      ? const Color(0xFFD1D5DB)
+                      : const Color(0xFFC2B2FF),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 4),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(6.0),
-                  child: Container(decoration: const BoxDecoration(color: Color(0xFF9E85FF), shape: BoxShape.circle)),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: _cameraPermissionDenied
+                          ? const Color(0xFF9CA3AF)
+                          : const Color(0xFF9E85FF),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
                 ),
               ),
             ),
-            _buildCircleButton(icon: _isFlashOn ? Icons.flash_on_rounded : Icons.flash_off_rounded, color: _isFlashOn ? const Color(0xFFFFB300) : const Color(0xFF5F33E1), onTap: _toggleFlash),
+            _buildCircleButton(
+              icon: _isFlashOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
+              color: _cameraPermissionDenied
+                  ? const Color(0xFF9CA3AF)
+                  : (_isFlashOn ? const Color(0xFFFFB300) : const Color(0xFF5F33E1)),
+              onTap: _toggleFlash,
+            ),
           ],
         ),
       ],

@@ -11,19 +11,24 @@ class SetIngredientPreferenceScreen extends StatefulWidget {
   final String currentLanguage;
 
   const SetIngredientPreferenceScreen({
-    super.key, 
+    super.key,
     required this.preferenceType,
     required this.currentLanguage,
   });
 
   @override
-  State<SetIngredientPreferenceScreen> createState() => _SetIngredientPreferenceScreenState();
+  State<SetIngredientPreferenceScreen> createState() =>
+      _SetIngredientPreferenceScreenState();
 }
 
-class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceScreen> {
+class _SetIngredientPreferenceScreenState
+    extends State<SetIngredientPreferenceScreen> {
   final PreferenceService _prefService = PreferenceService();
   final String _currentUid = FirebaseAuth.instance.currentUser?.uid ?? '';
-  
+
+  late final Stream<Map<String, dynamic>> _userPrefStream;
+  List<QueryDocumentSnapshot>? _allIngredients;
+
   bool _isSearching = false;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
@@ -31,7 +36,6 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
   String _currentLanguage = 'English';
   Map<String, dynamic> _localizedStrings = {};
 
-  // 🌟 改為大寫 'Selected' 以精準對應 translations.json 的鍵值
   final List<String> _categories = [
     'Selected',
     'All',
@@ -52,22 +56,41 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
     'Dairy',
     'Nuts_and_Seeds',
     'Bakery_and_Baking',
-    'Oils_and_Fats'
+    'Oils_and_Fats',
   ];
-  
+
   String _selectedCategory = 'All';
 
   @override
   void initState() {
     super.initState();
+    _userPrefStream = _prefService.streamUserPreferences(_currentUid);
     _loadTranslations();
+    _loadIngredients();
+  }
+
+  Future<void> _loadIngredients() async {
+    try {
+      final snapshot =
+          await FirebaseFirestore.instance.collection('ingredient').get();
+      if (mounted) {
+        setState(() {
+          _allIngredients = snapshot.docs;
+        });
+      }
+    } catch (e) {
+      debugPrint("❌ 載入食材清單失敗: $e");
+    }
   }
 
   Future<void> _loadTranslations() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       _currentLanguage = prefs.getString('user_language') ?? 'English';
-      final String jsonContent = await DefaultAssetBundle.of(context).loadString('assets/lang/translations.json');
+      if (!mounted) return;
+      final String jsonContent = await DefaultAssetBundle.of(
+        context,
+      ).loadString('assets/lang/translations.json');
       final Map<String, dynamic> totalMap = json.decode(jsonContent);
       if (mounted && totalMap.containsKey(_currentLanguage)) {
         setState(() {
@@ -91,7 +114,9 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
         .replaceAll('_and_', ' & ')
         .replaceAll('_', ' ')
         .split(' ')
-        .map((str) => str.isEmpty ? '' : str[0].toUpperCase() + str.substring(1))
+        .map(
+          (str) => str.isEmpty ? '' : str[0].toUpperCase() + str.substring(1),
+        )
         .join(' ');
   }
 
@@ -104,9 +129,12 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
   @override
   Widget build(BuildContext context) {
     final bool isFav = widget.preferenceType == 'favorite';
-    final Color themeColor = isFav ? const Color.fromRGBO(30, 158, 113, 1) : const Color(0xFFD33925);
+    final Color themeColor = isFav
+        ? const Color.fromRGBO(30, 158, 113, 1)
+        : const Color(0xFFD33925);
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: _isSearching
             ? TextField(
@@ -114,7 +142,10 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                 autofocus: true,
                 decoration: InputDecoration(
                   hintText: _t('search_ingredient_hint'),
-                  hintStyle: const TextStyle(color: Colors.black38, fontSize: 16),
+                  hintStyle: const TextStyle(
+                    color: Colors.black38,
+                    fontSize: 16,
+                  ),
                   border: InputBorder.none,
                 ),
                 style: const TextStyle(fontSize: 16, color: Colors.black87),
@@ -126,7 +157,10 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
               )
             : Text(
                 isFav ? _t('set_fav_title') : _t('set_hated_title'),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 19),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 19,
+                ),
               ),
         centerTitle: true,
         backgroundColor: Colors.white,
@@ -152,7 +186,7 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
       body: Column(
         children: [
           const SizedBox(height: 12),
-          
+
           // 1. 橫向滾動食材分類標籤列
           SizedBox(
             height: 44,
@@ -169,19 +203,25 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                   onTap: () => setState(() => _selectedCategory = cat),
                   child: Container(
                     margin: const EdgeInsets.only(right: 10, bottom: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: isSelected ? themeColor : Colors.white,
                       borderRadius: BorderRadius.circular(15),
                       border: isSelectedCategoryTag && !isSelected
-                          ? Border.all(color: themeColor.withValues(alpha: 0.5), width: 1.2)
+                          ? Border.all(
+                              color: themeColor.withValues(alpha: 0.5),
+                              width: 1.2,
+                            )
                           : null,
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04), 
-                          blurRadius: 10, 
-                          offset: const Offset(0, 4)
-                        )
+                          color: Colors.black.withValues(alpha: 0.04),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
                       ],
                     ),
                     child: Center(
@@ -190,14 +230,14 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
                         children: [
                           if (isSelectedCategoryTag) ...[
                             Icon(
-                              Icons.bookmark_rounded, 
-                              size: 16, 
-                              color: isSelected ? Colors.white : themeColor
+                              Icons.bookmark_rounded,
+                              size: 16,
+                              color: isSelected ? Colors.white : themeColor,
                             ),
                             const SizedBox(width: 4),
                           ],
                           Text(
-                            _getCategoryDisplayName(cat), 
+                            _getCategoryDisplayName(cat),
                             style: TextStyle(
                               color: isSelected ? Colors.white : themeColor,
                               fontWeight: FontWeight.w600,
@@ -215,150 +255,180 @@ class _SetIngredientPreferenceScreenState extends State<SetIngredientPreferenceS
 
           // 2. 食材清單
           Expanded(
-            child: StreamBuilder<Map<String, dynamic>>(
-              stream: _prefService.streamUserPreferences(_currentUid),
-              builder: (context, userPrefsSnapshot) {
-                final userPrefs = userPrefsSnapshot.data ?? {};
-                
-                // 直接從陣列取得已選食材 ID Set
-                final List<dynamic> prefList = userPrefs[widget.preferenceType] ?? [];
-                final Set<String> checkedIds = prefList.map((e) => e.toString()).toSet();
+            child: _allIngredients == null
+                ? const Center(child: CircularProgressIndicator())
+                : StreamBuilder<Map<String, dynamic>>(
+                    stream: _userPrefStream,
+                    builder: (context, userPrefsSnapshot) {
+                      final userPrefs = userPrefsSnapshot.data ?? {};
+                      final List<dynamic> prefList =
+                          userPrefs[widget.preferenceType] ?? [];
+                      final Set<String> checkedIds =
+                          prefList.map((e) => e.toString()).toSet();
 
-                return FutureBuilder<QuerySnapshot>(
-                  future: FirebaseFirestore.instance.collection('ingredient').get(),
-                  builder: (context, ingredientSnapshot) {
-                    if (!ingredientSnapshot.hasData) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
+                      final filteredDocs = _allIngredients!.where((doc) {
+                        final data = doc.data() as Map<String, dynamic>? ?? {};
 
-                    final allIngredients = ingredientSnapshot.data!.docs;
-                    
-                    final filteredDocs = allIngredients.where((doc) {
-                      final data = doc.data() as Map<String, dynamic>? ?? {};
-
-                      if (_selectedCategory == 'Selected') {
-                        if (!checkedIds.contains(doc.id)) return false;
-                      } else if (_selectedCategory != 'All') {
-                        if (data['category'] != _selectedCategory) return false;
-                      }
-                      
-                      if (_searchQuery.isNotEmpty) {
-                        final String localizedName = LanguageHelper.getIngredientName(data, _currentLanguage).toLowerCase();
-                        final String nameZh = (data['name_zh'] ?? '').toString().toLowerCase();
-                        final String nameEn = (data['name_en'] ?? '').toString().toLowerCase();
-                        final String query = _searchQuery.toLowerCase();
-                        if (!localizedName.contains(query) && !nameZh.contains(query) && !nameEn.contains(query)) {
-                          return false; 
+                        if (_selectedCategory == 'Selected') {
+                          if (!checkedIds.contains(doc.id)) return false;
+                        } else if (_selectedCategory != 'All') {
+                          if (data['category'] != _selectedCategory) {
+                            return false;
+                          }
                         }
-                      }
-                      return true;
-                    }).toList();
 
-                    if (filteredDocs.isEmpty) {
-                      return Center(
-                        child: Text(
-                          _t('no_ingredient_match'),
-                          style: const TextStyle(color: Colors.black38, fontSize: 15),
-                        ),
-                      );
-                    }
+                        if (_searchQuery.isNotEmpty) {
+                          final String localizedName =
+                              LanguageHelper.getIngredientName(
+                            data,
+                            _currentLanguage,
+                          ).toLowerCase();
+                          final String nameZh =
+                              (data['name_zh'] ?? '').toString().toLowerCase();
+                          final String nameEn =
+                              (data['name_en'] ?? '').toString().toLowerCase();
+                          final String query = _searchQuery.toLowerCase();
+                          if (!localizedName.contains(query) &&
+                              !nameZh.contains(query) &&
+                              !nameEn.contains(query)) {
+                            return false;
+                          }
+                        }
+                        return true;
+                      }).toList();
 
-                    return ListView.builder(
-                      padding: const EdgeInsets.all(20),
-                      itemCount: filteredDocs.length,
-                      itemBuilder: (context, index) {
-                        final doc = filteredDocs[index];
-                        final String ingId = doc.id;
-                        final bool isChecked = checkedIds.contains(ingId);
-                        
-                        // 移除多餘的型別轉換
-                        final String displayListName = LanguageHelper.getIngredientName(
-                          doc.data() as Map<String, dynamic>, 
-                          _currentLanguage,
-                        );
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 14),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.03),
-                                blurRadius: 16,
-                                offset: const Offset(0, 4),
-                              )
-                            ],
+                      if (filteredDocs.isEmpty) {
+                        return Center(
+                          child: Text(
+                            _t('no_ingredient_match'),
+                            style: const TextStyle(
+                              color: Colors.black38,
+                              fontSize: 15,
+                            ),
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 32, height: 32,
-                                      decoration: BoxDecoration(
-                                        color: isFav ? const Color.fromRGBO(70, 198, 149, 1) : const Color(0xFFFC8383),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        alignment: Alignment.centerLeft,
-                                        child: Text(
-                                          displayListName,
-                                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black87),
+                        );
+                      }
+
+                      return ListView.builder(
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          20,
+                          20,
+                          _isSearching ? 320 : 24,
+                        ),
+                        itemExtent: 74,
+                        itemCount: filteredDocs.length,
+                        itemBuilder: (context, index) {
+                          final doc = filteredDocs[index];
+                          final String ingId = doc.id;
+                          final bool isChecked = checkedIds.contains(ingId);
+                          final String displayListName =
+                              LanguageHelper.getIngredientName(
+                            doc.data() as Map<String, dynamic>,
+                            _currentLanguage,
+                          );
+
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 14),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(18),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.04),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 32,
+                                        height: 32,
+                                        decoration: BoxDecoration(
+                                          color: isFav
+                                              ? const Color.fromRGBO(
+                                                  70,
+                                                  198,
+                                                  149,
+                                                  1,
+                                                )
+                                              : const Color(0xFFFC8383),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              
-                              GestureDetector(
-                                onTap: () async {
-                                  if (isChecked) {
-                                    await _prefService.deletePreference(
-                                      userId: _currentUid, 
-                                      ingredientId: ingId,
-                                      preferenceType: widget.preferenceType,
-                                    );
-                                  } else {
-                                    await _prefService.savePreference(
-                                      userId: _currentUid,
-                                      ingredientId: ingId,
-                                      preferenceType: widget.preferenceType,
-                                    );
-                                  }
-                                },
-                                child: Container(
-                                  width: 26, height: 26,
-                                  decoration: BoxDecoration(
-                                    color: isChecked ? themeColor : Colors.white,
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: isChecked ? themeColor : Colors.black26, 
-                                      width: 1.5
-                                    ),
+                                      const SizedBox(width: 16),
+                                      Expanded(
+                                        child: Text(
+                                          displayListName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.black87,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  child: isChecked 
-                                      ? const Icon(Icons.check, color: Colors.white, size: 18) 
-                                      : null,
                                 ),
-                              )
-                            ],
-                          ),
-                        );
-                      },
-                    );
-                  },
-                );
-              },
-            ),
+                                const SizedBox(width: 12),
+                                GestureDetector(
+                                  onTap: () async {
+                                    if (isChecked) {
+                                      await _prefService.deletePreference(
+                                        userId: _currentUid,
+                                        ingredientId: ingId,
+                                        preferenceType: widget.preferenceType,
+                                      );
+                                    } else {
+                                      await _prefService.savePreference(
+                                        userId: _currentUid,
+                                        ingredientId: ingId,
+                                        preferenceType: widget.preferenceType,
+                                      );
+                                    }
+                                  },
+                                  child: Container(
+                                    width: 26,
+                                    height: 26,
+                                    decoration: BoxDecoration(
+                                      color: isChecked
+                                          ? themeColor
+                                          : Colors.white,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: isChecked
+                                            ? themeColor
+                                            : Colors.black26,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    child: isChecked
+                                        ? const Icon(
+                                            Icons.check,
+                                            color: Colors.white,
+                                            size: 18,
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
           ),
         ],
       ),

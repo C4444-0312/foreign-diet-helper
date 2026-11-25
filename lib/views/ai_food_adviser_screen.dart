@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -14,7 +13,7 @@ class AiFoodAdviserScreen extends StatefulWidget {
   final Map<String, List<dynamic>>? databaseDishIngredients;
   final VoidCallback? onAnalysisClear;
   final VoidCallback? onBackPressed;
-  
+
   const AiFoodAdviserScreen({
     super.key,
     this.scannedDishes,
@@ -33,6 +32,8 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
   final ScrollController _scrollController = ScrollController();
   final FocusNode _chatFocusNode = FocusNode();
 
+  bool _isInputFocused = false;
+
   String _currentLanguage = 'English';
   Map<String, dynamic> _localizedStrings = {};
 
@@ -42,36 +43,46 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
   final List<String> _cachedFavorites = [];
   final List<String> _cachedHated = [];
 
-  // 🌟 模型清單
   static const List<String> _candidateModels = [
     'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
-    'gemini-2.5-flash-lite'
+    'gemini-2.5-flash-lite',
   ];
 
   @override
   void initState() {
     super.initState();
+    _chatFocusNode.addListener(_onChatFocusChanged);
     _loadTranslations().then((_) {
       if (widget.scannedDishes != null && widget.scannedDishes!.isNotEmpty) {
         _runMenuAnalysis();
       } else {
-        setState(() {
-          _messages.add({
-            "text": _t('welcome_msg'),
-            "isUser": false,
+        if (mounted) {
+          setState(() {
+            _messages.add({
+              "text": _t('welcome_msg'),
+              "isUser": false,
+            });
           });
-        });
+        }
         _preloadUserPreferences();
       }
     });
   }
 
+  void _onChatFocusChanged() {
+    if (mounted && _isInputFocused != _chatFocusNode.hasFocus) {
+      setState(() {
+        _isInputFocused = _chatFocusNode.hasFocus;
+      });
+    }
+  }
+
   @override
   void didUpdateWidget(covariant AiFoodAdviserScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.scannedDishes != null && 
-        widget.scannedDishes!.isNotEmpty && 
+    if (widget.scannedDishes != null &&
+        widget.scannedDishes!.isNotEmpty &&
         widget.scannedDishes != oldWidget.scannedDishes) {
       _runMenuAnalysis();
     }
@@ -79,17 +90,21 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
 
   @override
   void dispose() {
+    _chatFocusNode.removeListener(_onChatFocusChanged);
     _messageController.dispose();
     _scrollController.dispose();
-    _chatFocusNode.dispose(); 
+    _chatFocusNode.dispose();
     super.dispose();
   }
 
   Future<void> _loadTranslations() async {
     final prefs = await SharedPreferences.getInstance();
     _currentLanguage = prefs.getString('user_language') ?? 'English';
+    if (!mounted) return;
     try {
-      final String jsonContent = await DefaultAssetBundle.of(context).loadString('assets/lang/translations.json');
+      final String jsonContent = await DefaultAssetBundle.of(
+        context,
+      ).loadString('assets/lang/translations.json');
       final Map<String, dynamic> totalMap = json.decode(jsonContent);
       if (mounted && totalMap.containsKey(_currentLanguage)) {
         setState(() {
@@ -103,8 +118,10 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
 
   String _t(String key) => _localizedStrings[key] ?? key;
 
-  // 🌟 共用 API 呼叫函式：集中處理重試 (503) 與多模型降級
-  Future<String> _callGeminiApi(Map<String, dynamic> requestBody, {int timeoutSec = 35}) async {
+  Future<String> _callGeminiApi(
+    Map<String, dynamic> requestBody, {
+    int timeoutSec = 35,
+  }) async {
     String lastErrorMessage = '';
 
     for (String model in _candidateModels) {
@@ -114,14 +131,17 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
 
       for (int retry = 0; retry <= 2; retry++) {
         try {
-          final response = await http.post(
-            url,
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode(requestBody),
-          ).timeout(Duration(seconds: timeoutSec));
+          final response = await http
+              .post(
+                url,
+                headers: {'Content-Type': 'application/json'},
+                body: jsonEncode(requestBody),
+              )
+              .timeout(Duration(seconds: timeoutSec));
 
           if (response.statusCode == 200) {
-            final Map<String, dynamic> data = jsonDecode(utf8.decode(response.bodyBytes));
+            final Map<String, dynamic> data =
+                jsonDecode(utf8.decode(response.bodyBytes));
             final candidates = data['candidates'] as List<dynamic>?;
             if (candidates != null && candidates.isNotEmpty) {
               final text = candidates[0]['content']?['parts']?[0]?['text'];
@@ -131,13 +151,15 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
           }
 
           if (response.statusCode == 503) {
-            debugPrint("⚠️ 模型 $model 遇到 503 負載過高，等待 ${2000 * (retry + 1)}ms 後重試...");
+            debugPrint(
+              "⚠️ 模型 $model 遇到 503 負載過高，等待 ${2000 * (retry + 1)}ms 後重試...",
+            );
             await Future.delayed(Duration(milliseconds: 2000 * (retry + 1)));
             continue;
           }
 
           lastErrorMessage = "${response.statusCode} -${response.body}";
-          break; // 若是 404 或其他非 503 錯誤，直接跳出換下一個模型
+          break;
         } catch (e) {
           lastErrorMessage = e.toString();
           await Future.delayed(const Duration(milliseconds: 1000));
@@ -147,12 +169,12 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
     throw Exception("所有候選模型連線失敗: $lastErrorMessage");
   }
 
-  // 🌟 共用函式：從 Firestore 載入食材快取與使用者偏好陣列
   Future<Map<String, Map<String, dynamic>>> _fetchUserPreferences() async {
     final String uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    final ingSnapshot = await FirebaseFirestore.instance.collection('ingredient').get();
+    final ingSnapshot =
+        await FirebaseFirestore.instance.collection('ingredient').get();
     final Map<String, Map<String, dynamic>> ingredientLookup = {
-      for (var doc in ingSnapshot.docs) doc.id: doc.data()
+      for (var doc in ingSnapshot.docs) doc.id: doc.data(),
     };
 
     _cachedFavorites.clear();
@@ -174,14 +196,24 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
       for (var ingId in favIds) {
         final idStr = ingId.toString();
         if (ingredientLookup.containsKey(idStr)) {
-          _cachedFavorites.add(LanguageHelper.getIngredientName(ingredientLookup[idStr]!, _currentLanguage));
+          _cachedFavorites.add(
+            LanguageHelper.getIngredientName(
+              ingredientLookup[idStr]!,
+              _currentLanguage,
+            ),
+          );
         }
       }
 
       for (var ingId in hatedIds) {
         final idStr = ingId.toString();
         if (ingredientLookup.containsKey(idStr)) {
-          _cachedHated.add(LanguageHelper.getIngredientName(ingredientLookup[idStr]!, _currentLanguage));
+          _cachedHated.add(
+            LanguageHelper.getIngredientName(
+              ingredientLookup[idStr]!,
+              _currentLanguage,
+            ),
+          );
         }
       }
     }
@@ -199,33 +231,51 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
 
   // ==================== 🧠 核心 1: 菜單掃描分析邏輯 ====================
   Future<void> _runMenuAnalysis() async {
-    setState(() { _isAnalyzing = true; });
+    setState(() {
+      _isAnalyzing = true;
+    });
     widget.onAnalysisClear?.call();
 
     try {
-      final Map<String, Map<String, dynamic>> ingredientLookup = await _fetchUserPreferences();
+      final Map<String, Map<String, dynamic>> ingredientLookup =
+          await _fetchUserPreferences();
 
       final List<String> dishesPromptList = [];
       for (var dish in widget.scannedDishes!) {
         final bool inDb = widget.dishInDatabase?[dish] ?? false;
         if (inDb) {
-          final List<dynamic> dbIngIds = widget.databaseDishIngredients?[dish] ?? [];
-          final List<String> ingNames = dbIngIds.map<String>((ingId) {
-            if (ingId is String && ingredientLookup.containsKey(ingId)) {
-              return LanguageHelper.getIngredientName(ingredientLookup[ingId]!, _currentLanguage);
-            } else if (ingId is Map<String, dynamic>) {
-              return LanguageHelper.getIngredientName(ingId, _currentLanguage);
-            }
-            return ingId.toString();
-          }).where((name) => name.isNotEmpty).toList();
+          final List<dynamic> dbIngIds =
+              widget.databaseDishIngredients?[dish] ?? [];
+          final List<String> ingNames = dbIngIds
+              .map<String>((ingId) {
+                if (ingId is String && ingredientLookup.containsKey(ingId)) {
+                  return LanguageHelper.getIngredientName(
+                    ingredientLookup[ingId]!,
+                    _currentLanguage,
+                  );
+                } else if (ingId is Map<String, dynamic>) {
+                  return LanguageHelper.getIngredientName(
+                    ingId,
+                    _currentLanguage,
+                  );
+                }
+                return ingId.toString();
+              })
+              .where((name) => name.isNotEmpty)
+              .toList();
 
-          dishesPromptList.add('- "$dish" (Verified in Database. Exact ingredients: ${ingNames.join(', ')})');
+          dishesPromptList.add(
+            '- "$dish" (Verified in Database. Exact ingredients: ${ingNames.join(', ')})',
+          );
         } else {
-          dishesPromptList.add('- "$dish" (NOT in Database. Predict standard ingredients)');
+          dishesPromptList.add(
+            '- "$dish" (NOT in Database. Predict standard ingredients)',
+          );
         }
       }
-final int totalDishesCount = widget.scannedDishes!.length;
-final String prompt = """
+
+      final int totalDishesCount = widget.scannedDishes!.length;
+      final String prompt = """
 You are an AI Dining Assistant. The user's interface language is "$_currentLanguage".
 The user has the following food preferences:
 - Favorite Ingredients: ${_cachedFavorites.isEmpty ? 'None' : _cachedFavorites.join(', ')}
@@ -249,8 +299,15 @@ Output exact JSON schema:
   ]
 }
 """;
+
       final String rawJsonText = await _callGeminiApi({
-        "contents": [{"parts": [{"text": prompt}]}],
+        "contents": [
+          {
+            "parts": [
+              {"text": prompt},
+            ],
+          },
+        ],
         "generationConfig": {
           "maxOutputTokens": 8192,
           "thinkingConfig": {"thinkingBudget": 0},
@@ -267,15 +324,20 @@ Output exact JSON schema:
                     "dish_name": {"type": "STRING"},
                     "match_percentage": {"type": "INTEGER"},
                     "ingredients_summary": {"type": "STRING"},
-                    "warning_msg": {"type": "STRING"}
+                    "warning_msg": {"type": "STRING"},
                   },
-                  "required": ["dish_name", "match_percentage", "ingredients_summary", "warning_msg"]
-                }
-              }
+                  "required": [
+                    "dish_name",
+                    "match_percentage",
+                    "ingredients_summary",
+                    "warning_msg",
+                  ],
+                },
+              },
             },
-            "required": ["analysis_intro", "recommendations"]
-          }
-        }
+            "required": ["analysis_intro", "recommendations"],
+          },
+        },
       }, timeoutSec: 50);
 
       String cleanedJson = rawJsonText;
@@ -285,22 +347,33 @@ Output exact JSON schema:
 
       final Map<String, dynamic> parsedResult = jsonDecode(cleanedJson.trim());
 
-      final String rawIntro = (parsedResult['analysis_intro'] ?? '').toString().trim();
+      final String rawIntro =
+          (parsedResult['analysis_intro'] ?? '').toString().trim();
       final String letterHint = _t('ask_dish_by_letter_hint');
-      final String fullIntro = rawIntro.isNotEmpty ? "$rawIntro\n\n$letterHint" : letterHint;
+      final String fullIntro =
+          rawIntro.isNotEmpty ? "$rawIntro\n\n$letterHint" : letterHint;
 
       if (mounted) {
+        final List<dynamic> recs = parsedResult['recommendations'] ?? [];
         setState(() {
           _messages.add({
-            "text": "Please analyze this scanned menu for me based on my food preferences.",
+            "text":
+                "Please analyze this scanned menu for me based on my food preferences.",
             "isUser": true,
           });
           _messages.add({
             "text": fullIntro,
             "isUser": false,
             "isAnalysis": true,
-            "recommendations": parsedResult['recommendations'] ?? [],
+            "recommendations": recs,
           });
+          // 每道菜拆為獨立項目，讓 ListView.builder 動態虛擬化回收
+          for (var rec in recs) {
+            _messages.add({
+              "isDishCard": true,
+              "rec": rec,
+            });
+          }
         });
         _scrollToBottom();
       }
@@ -316,7 +389,11 @@ Output exact JSON schema:
         );
       }
     } finally {
-      if (mounted) setState(() { _isAnalyzing = false; });
+      if (mounted) {
+        setState(() {
+          _isAnalyzing = false;
+        });
+      }
     }
   }
 
@@ -329,36 +406,57 @@ Output exact JSON schema:
     try {
       Map<String, Map<String, dynamic>> ingredientLookup = {};
       if (widget.scannedDishes != null && widget.scannedDishes!.isNotEmpty) {
-        final ingSnap = await FirebaseFirestore.instance.collection('ingredient').get();
+        final ingSnap =
+            await FirebaseFirestore.instance.collection('ingredient').get();
         for (var doc in ingSnap.docs) {
           ingredientLookup[doc.id] = doc.data();
         }
       }
 
       final StringBuffer systemContext = StringBuffer();
-      systemContext.writeln('You are an AI Food Advisor. The user\'s interface language is "$_currentLanguage".');
+      systemContext.writeln(
+        'You are an AI Food Advisor. The user\'s interface language is "$_currentLanguage".',
+      );
       systemContext.writeln('User Preferences:');
-      systemContext.writeln('- Favorites: ${_cachedFavorites.isEmpty ? 'None' : _cachedFavorites.join(', ')}');
-      systemContext.writeln('- Hated Ingredients: ${_cachedHated.isEmpty ? 'None' : _cachedHated.join(', ')}');
+      systemContext.writeln(
+        '- Favorites: ${_cachedFavorites.isEmpty ? 'None' : _cachedFavorites.join(', ')}',
+      );
+      systemContext.writeln(
+        '- Hated Ingredients: ${_cachedHated.isEmpty ? 'None' : _cachedHated.join(', ')}',
+      );
 
       if (widget.scannedDishes != null && widget.scannedDishes!.isNotEmpty) {
         systemContext.writeln('\nCURRENT SCANNED MENU DISHES:');
         for (var dish in widget.scannedDishes!) {
           final bool inDb = widget.dishInDatabase?[dish] ?? false;
           if (inDb) {
-            final List<dynamic> dbIngs = widget.databaseDishIngredients?[dish] ?? [];
-            final List<String> ingNames = dbIngs.map<String>((e) {
-              if (e is String && ingredientLookup.containsKey(e)) {
-                return LanguageHelper.getIngredientName(ingredientLookup[e]!, _currentLanguage);
-              } else if (e is Map<String, dynamic>) {
-                return LanguageHelper.getIngredientName(e, _currentLanguage);
-              }
-              return e.toString();
-            }).where((name) => name.isNotEmpty).toList();
+            final List<dynamic> dbIngs =
+                widget.databaseDishIngredients?[dish] ?? [];
+            final List<String> ingNames = dbIngs
+                .map<String>((e) {
+                  if (e is String && ingredientLookup.containsKey(e)) {
+                    return LanguageHelper.getIngredientName(
+                      ingredientLookup[e]!,
+                      _currentLanguage,
+                    );
+                  } else if (e is Map<String, dynamic>) {
+                    return LanguageHelper.getIngredientName(
+                      e,
+                      _currentLanguage,
+                    );
+                  }
+                  return e.toString();
+                })
+                .where((name) => name.isNotEmpty)
+                .toList();
 
-            systemContext.writeln('- "$dish": Verified ingredients = ${ingNames.join(', ')}');
+            systemContext.writeln(
+              '- "$dish": Verified ingredients = ${ingNames.join(', ')}',
+            );
           } else {
-            systemContext.writeln('- "$dish": (Not in DB, predict standard ingredients)');
+            systemContext.writeln(
+              '- "$dish": (Not in DB, predict standard ingredients)',
+            );
           }
         }
       }
@@ -374,6 +472,8 @@ STRICT INSTRUCTIONS:
 
       final List<Map<String, dynamic>> apiContents = [];
       for (var msg in _messages) {
+        if (msg['isDishCard'] == true) continue;
+
         final String role = (msg['isUser'] == true) ? 'user' : 'model';
 
         if (msg['isAnalysis'] == true) {
@@ -381,23 +481,31 @@ STRICT INSTRUCTIONS:
           analysisText.writeln(msg['text'] ?? '');
           final recs = msg['recommendations'] as List<dynamic>? ?? [];
           for (var r in recs) {
-            analysisText.writeln('- ${r['dish_name']}: ${r['match_percentage']}%, ${r['ingredients_summary']}, Warning: ${r['warning_msg']}');
+            analysisText.writeln(
+              '- ${r['dish_name']}: ${r['match_percentage']}%, ${r['ingredients_summary']}, Warning: ${r['warning_msg']}',
+            );
           }
           apiContents.add({
             "role": role,
-            "parts": [{"text": analysisText.toString()}]
+            "parts": [
+              {"text": analysisText.toString()},
+            ],
           });
         } else {
           apiContents.add({
             "role": role,
-            "parts": [{"text": msg['text'] ?? ''}]
+            "parts": [
+              {"text": msg['text'] ?? ''},
+            ],
           });
         }
       }
 
       final String replyText = await _callGeminiApi({
         "system_instruction": {
-          "parts": [{"text": systemContext.toString()}]
+          "parts": [
+            {"text": systemContext.toString()},
+          ],
         },
         "contents": apiContents,
       }, timeoutSec: 30);
@@ -416,13 +524,18 @@ STRICT INSTRUCTIONS:
       if (mounted) {
         setState(() {
           _messages.add({
-            "text": "Sorry, I encountered an error connecting to the AI advisor. Please try again.",
+            "text":
+                "Sorry, I encountered an error connecting to the AI advisor. Please try again.",
             "isUser": false,
           });
         });
       }
     } finally {
-      if (mounted) setState(() { _isAnalyzing = false; });
+      if (mounted) {
+        setState(() {
+          _isAnalyzing = false;
+        });
+      }
     }
   }
 
@@ -431,7 +544,7 @@ STRICT INSTRUCTIONS:
     final String text = _messageController.text.trim();
     if (text.isEmpty) return;
 
-    FocusScope.of(context).unfocus(); 
+    FocusScope.of(context).unfocus();
 
     setState(() {
       _messages.add({"text": text, "isUser": true});
@@ -458,13 +571,19 @@ STRICT INSTRUCTIONS:
   @override
   Widget build(BuildContext context) {
     final bool isModalMode = widget.scannedDishes != null;
-    final bool isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+    final bool isKeyboardOpen = _isInputFocused;
 
     return Scaffold(
       backgroundColor: const Color(0xFFFFFFFF),
-      appBar: isModalMode 
+      appBar: isModalMode
           ? AppBar(
-              title: Text(_t('ai_advisor_title'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 19)),
+              title: Text(
+                _t('ai_advisor_title'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 19,
+                ),
+              ),
               centerTitle: true,
               backgroundColor: Colors.white,
               foregroundColor: Colors.black,
@@ -473,7 +592,7 @@ STRICT INSTRUCTIONS:
                 icon: const Icon(Icons.arrow_back_rounded),
                 onPressed: () {
                   if (widget.onBackPressed != null) {
-                    widget.onBackPressed!(); 
+                    widget.onBackPressed!();
                   } else {
                     Navigator.maybePop(context);
                   }
@@ -496,8 +615,9 @@ STRICT INSTRUCTIONS:
         child: SafeArea(
           child: Padding(
             padding: EdgeInsets.only(
-              left: 24.0, right: 24.0, 
-              top: isKeyboardOpen ? 6.0 : 16.0, 
+              left: 24.0,
+              right: 24.0,
+              top: isKeyboardOpen ? 6.0 : 16.0,
               bottom: isKeyboardOpen ? 6.0 : 16.0,
             ),
             child: Column(
@@ -521,14 +641,15 @@ STRICT INSTRUCTIONS:
                     ],
                   ),
                 ),
-
                 Expanded(
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.7),
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: const Color(0xFFC7B3FF).withValues(alpha: 0.5)),
+                      border: Border.all(
+                        color: const Color(0xFFC7B3FF).withValues(alpha: 0.5),
+                      ),
                     ),
                     child: Column(
                       children: [
@@ -538,87 +659,135 @@ STRICT INSTRUCTIONS:
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      const CircularProgressIndicator(color: Color(0xFF5F33E1)),
+                                      const CircularProgressIndicator(
+                                        color: Color(0xFF5F33E1),
+                                      ),
                                       const SizedBox(height: 16),
-                                      Text(_t('ai_analyzing_hint'), style: const TextStyle(color: Colors.black54, fontWeight: FontWeight.w500)),
+                                      Text(
+                                        _t('ai_analyzing_hint'),
+                                        style: const TextStyle(
+                                          color: Colors.black54,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 )
-                              : ListView.builder(
-                                  controller: _scrollController,
-                                  itemCount: _messages.length + (_isAnalyzing ? 1 : 0),
-                                  itemBuilder: (context, index) {
-                                    if (index == _messages.length) {
-                                      return _buildChatBubble("Thinking...", isUser: false);
-                                    }
-                                    final msg = _messages[index];
-                                    if (msg['isAnalysis'] == true) {
-                                      return _buildAnalysisBubble(msg['text'], msg['recommendations']);
-                                    }
-                                    return _buildChatBubble(msg['text'], isUser: msg['isUser']);
-                                  },
+                              : RepaintBoundary(
+                                  child: ListView.builder(
+                                    controller: _scrollController,
+                                    itemCount: _messages.length +
+                                        (_isAnalyzing ? 1 : 0),
+                                    itemBuilder: (context, index) {
+                                      if (index == _messages.length) {
+                                        return _buildChatBubble(
+                                          "Thinking...",
+                                          isUser: false,
+                                        );
+                                      }
+                                      final msg = _messages[index];
+                                      if (msg['isDishCard'] == true) {
+                                        return _buildSingleDishCard(msg['rec']);
+                                      }
+                                      return _buildChatBubble(
+                                        msg['text'] ?? '',
+                                        isUser: msg['isUser'] == true,
+                                      );
+                                    },
+                                  ),
                                 ),
                         ),
-                        
                         Visibility(
                           visible: !isKeyboardOpen,
                           child: Container(
                             width: double.infinity,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
                             margin: const EdgeInsets.only(top: 12, bottom: 4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFFFBEB).withValues(alpha: 0.95),
+                              color: const Color(0xFFFFFBEB)
+                                  .withValues(alpha: 0.95),
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: const Color(0xFFFEF3C7), width: 1.2),
+                              border: Border.all(
+                                color: const Color(0xFFFEF3C7),
+                                width: 1.2,
+                              ),
                             ),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(Icons.warning_amber_rounded, color: Color(0xFFD97706), size: 18),
+                                const Icon(
+                                  Icons.warning_amber_rounded,
+                                  color: Color(0xFFD97706),
+                                  size: 18,
+                                ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     _t('disclaimer_watermark'),
-                                    style: const TextStyle(fontSize: 11, color: Color(0xFFB45309), fontWeight: FontWeight.w600, height: 1.4),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFFB45309),
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.4,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
                         ),
-                        
                         const SizedBox(height: 8),
-
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(30),
                             boxShadow: [
-                              BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 2)),
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.05),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
                             ],
                           ),
                           child: Row(
                             children: [
                               Expanded(
                                 child: TextField(
-                                  focusNode: _chatFocusNode, 
+                                  focusNode: _chatFocusNode,
                                   controller: _messageController,
-                                  enabled: !_isAnalyzing, 
-                                  style: const TextStyle(fontFamily: 'Lexend Deca', fontSize: 14),
+                                  enabled: !_isAnalyzing,
+                                  style: const TextStyle(
+                                    fontFamily: 'Lexend Deca',
+                                    fontSize: 14,
+                                  ),
                                   decoration: InputDecoration(
                                     border: InputBorder.none,
-                                    hintText: _t('ask_input_hint'), 
-                                    hintStyle: const TextStyle(color: Colors.grey, fontSize: 14),
+                                    hintText: _t('ask_input_hint'),
+                                    hintStyle: const TextStyle(
+                                      color: Colors.grey,
+                                      fontSize: 14,
+                                    ),
                                   ),
-                                  onSubmitted: _isAnalyzing ? null : (_) => _handleSendMessage(),
+                                  onSubmitted: _isAnalyzing
+                                      ? null
+                                      : (_) => _handleSendMessage(),
                                 ),
                               ),
                               GestureDetector(
-                                onTap: _isAnalyzing ? null : _handleSendMessage,
+                                onTap:
+                                    _isAnalyzing ? null : _handleSendMessage,
                                 child: Icon(
-                                  Icons.send_rounded, 
-                                  color: _isAnalyzing ? Colors.grey : const Color(0xFF5F33E1), 
+                                  Icons.send_rounded,
+                                  color: _isAnalyzing
+                                      ? Colors.grey
+                                      : const Color(0xFF5F33E1),
                                   size: 22,
                                 ),
                               ),
@@ -646,82 +815,153 @@ STRICT INSTRUCTIONS:
         decoration: BoxDecoration(
           color: isUser ? const Color(0xFF5F33E1) : const Color(0xFFEBE5FF),
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16), topRight: const Radius.circular(16),
+            topLeft: const Radius.circular(16),
+            topRight: const Radius.circular(16),
             bottomLeft: isUser ? const Radius.circular(16) : Radius.zero,
             bottomRight: isUser ? Radius.zero : const Radius.circular(16),
           ),
         ),
         child: text == "Thinking..." && !isUser
-            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Color(0xFF5F33E1), strokeWidth: 2))
-            : Text(text, style: TextStyle(fontFamily: 'Lexend Deca', color: isUser ? Colors.white : const Color(0xFF24252C), fontSize: 14, height: 1.3)),
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  color: Color(0xFF5F33E1),
+                  strokeWidth: 2,
+                ),
+              )
+            : Text(
+                text,
+                style: TextStyle(
+                  fontFamily: 'Lexend Deca',
+                  color: isUser ? Colors.white : const Color(0xFF24252C),
+                  fontSize: 14,
+                  height: 1.3,
+                ),
+              ),
       ),
     );
   }
 
-  Widget _buildAnalysisBubble(String introText, List<dynamic> recommendations) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildChatBubble(introText, isUser: false),
-        const SizedBox(height: 8),
-        ...recommendations.map((rec) {
-          final String dishName = (rec['dish_name'] ?? '').toString().trim();
-          final int matchPercentage = rec['match_percentage'] ?? 0;
-          final String ingredients = (rec['ingredients_summary'] ?? '').toString().trim();
-          final String warning = (rec['warning_msg'] ?? '').toString().trim();
+  Widget _buildSingleDishCard(dynamic rec) {
+    final String dishName = (rec['dish_name'] ?? '').toString().trim();
+    final int matchPercentage = rec['match_percentage'] ?? 0;
+    final String ingredients =
+        (rec['ingredients_summary'] ?? '').toString().trim();
+    final String warning = (rec['warning_msg'] ?? '').toString().trim();
 
-          Color cardBg; Color titleColor; Color descColor; Color badgeColor;
+    Color cardBg;
+    Color titleColor;
+    Color descColor;
+    Color badgeColor;
 
-          if (warning.isNotEmpty || matchPercentage < 60) {
-            cardBg = const Color(0xFFFFF1F0); titleColor = const Color(0xFFA8071A); descColor = const Color(0xFFCF1322); badgeColor = const Color(0xFFF5222D);
-          } else if (matchPercentage >= 90) {
-            cardBg = const Color(0xFFECFDF5); titleColor = const Color(0xFF065F46); descColor = const Color(0xFF059669); badgeColor = const Color(0xFF10B981);
-          } else {
-            cardBg = const Color(0xFFFFFBEB); titleColor = const Color(0xFF92400E); descColor = const Color(0xFFB4540A); badgeColor = const Color(0xFFF59E0B);
-          }
+    if (warning.isNotEmpty || matchPercentage < 60) {
+      cardBg = const Color(0xFFFFF1F0);
+      titleColor = const Color(0xFFA8071A);
+      descColor = const Color(0xFFCF1322);
+      badgeColor = const Color(0xFFF5222D);
+    } else if (matchPercentage >= 90) {
+      cardBg = const Color(0xFFECFDF5);
+      titleColor = const Color(0xFF065F46);
+      descColor = const Color(0xFF059669);
+      badgeColor = const Color(0xFF10B981);
+    } else {
+      cardBg = const Color(0xFFFFFBEB);
+      titleColor = const Color(0xFF92400E);
+      descColor = const Color(0xFFB4540A);
+      badgeColor = const Color(0xFFF59E0B);
+    }
 
-          return Container(
-            margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: cardBg, 
-              borderRadius: BorderRadius.circular(18), 
-              border: Border.all(color: badgeColor.withValues(alpha: 0.15)), 
-              boxShadow: [
-                BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 10, offset: const Offset(0, 4))
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(child: Text(dishName, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: titleColor), overflow: TextOverflow.ellipsis)),
-                    Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: badgeColor, borderRadius: BorderRadius.circular(6)), child: Text("$matchPercentage% Match", style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold))),
-                  ],
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: badgeColor.withValues(alpha: 0.15)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  dishName,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: titleColor,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 8),
-                Text(ingredients, style: TextStyle(fontSize: 13, color: descColor, height: 1.4)),
-                if (warning.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(color: const Color(0xFFE02424), borderRadius: BorderRadius.circular(8)),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.error_outline_rounded, color: Colors.white, size: 16), 
-                        const SizedBox(width: 6), 
-                        Expanded(child: Text(warning, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold))),
-                      ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: badgeColor,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  "$matchPercentage% Match",
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            ingredients,
+            style: TextStyle(fontSize: 13, color: descColor, height: 1.4),
+          ),
+          if (warning.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE02424),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.error_outline_rounded,
+                    color: Colors.white,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      warning,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ],
-              ],
+              ),
             ),
-          );
-        }),
-      ],
+          ],
+        ],
+      ),
     );
   }
 }

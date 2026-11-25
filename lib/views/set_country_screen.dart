@@ -43,16 +43,20 @@ class _SetCountryScreenState extends State<SetCountryScreen> {
       final Map<String, dynamic> decodedData = json.decode(jsonContent);
       final List<dynamic> countryList = decodedData['countries'];
 
-      setState(() {
-        _allCountries = countryList.map((e) => e.toString()).toList();
-        _filteredCountries = _allCountries;
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _allCountries = countryList.map((e) => e.toString()).toList();
+          _filteredCountries = _allCountries;
+          _isLoading = false;
+        });
+      }
     } catch (e) {
       debugPrint("❌ 載入國家 JSON 失敗: $e");
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -91,50 +95,54 @@ class _SetCountryScreenState extends State<SetCountryScreen> {
       resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
-          // ---------------- ✨ 背景 6 顆柔和擴散光暈球 ----------------
-          _buildSoftGlowOrb(
-            left: -50,
-            top: -40,
-            size: 180,
-            color: const Color(0xFF46F080),
-          ),
-          _buildSoftGlowOrb(
-            right: -60,
-            top: 310,
-            size: 240,
-            color: const Color(0xFFEDF046),
-          ),
-          _buildSoftGlowOrb(
-            right: -30,
-            top: 210,
-            size: 160,
-            color: const Color(0xFF7C46F0),
-          ),
-          _buildSoftGlowOrb(
-            left: 50,
-            top: 190,
-            size: 180,
-            color: const Color(0xFF5F27FF),
-          ),
-          _buildSoftGlowOrb(
-            left: -60,
-            top: 520,
-            size: 220,
-            color: const Color(0xFF46BDF0),
-          ),
-          _buildSoftGlowOrb(
-            right: 40,
-            bottom: 30,
-            size: 160,
-            color: const Color(0xFFF0B646),
+          // 背景光暈以 RepaintBoundary 快取成靜態圖層
+          RepaintBoundary(
+            child: Stack(
+              children: [
+                _buildSoftGlowOrb(
+                  left: -50,
+                  top: -40,
+                  size: 180,
+                  color: const Color(0xFF46F080),
+                ),
+                _buildSoftGlowOrb(
+                  right: -60,
+                  top: 310,
+                  size: 240,
+                  color: const Color(0xFFEDF046),
+                ),
+                _buildSoftGlowOrb(
+                  right: -30,
+                  top: 210,
+                  size: 160,
+                  color: const Color(0xFF7C46F0),
+                ),
+                _buildSoftGlowOrb(
+                  left: 50,
+                  top: 190,
+                  size: 180,
+                  color: const Color(0xFF5F27FF),
+                ),
+                _buildSoftGlowOrb(
+                  left: -60,
+                  top: 520,
+                  size: 220,
+                  color: const Color(0xFF46BDF0),
+                ),
+                _buildSoftGlowOrb(
+                  right: 40,
+                  bottom: 30,
+                  size: 160,
+                  color: const Color(0xFFF0B646),
+                ),
+              ],
+            ),
           ),
 
-          // ---------------- 📱 主體響應式版面 ----------------
           SafeArea(
             bottom: false,
             child: Column(
               children: [
-                // 頂部導航列（對齊狀態列下方，左右對稱）
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -219,15 +227,11 @@ class _SetCountryScreenState extends State<SetCountryScreen> {
                     ),
                   ),
                 ),
-
-                // 橫向粉紫色 Banner（滿版無白邊）
                 Container(
                   width: double.infinity,
                   height: 68,
                   color: const Color(0xFFA5A7FF),
                 ),
-
-                // 國家列表滾動區
                 Expanded(
                   child: _isLoading
                       ? const Center(
@@ -246,11 +250,12 @@ class _SetCountryScreenState extends State<SetCountryScreen> {
                               ),
                             )
                           : ListView.builder(
+                              itemExtent: 80,
                               padding: EdgeInsets.fromLTRB(
                                 20,
                                 16,
                                 20,
-                                bottomInset + 24,
+                                _isSearching ? 300 : bottomInset + 24,
                               ),
                               itemCount: _filteredCountries.length,
                               itemBuilder: (context, index) {
@@ -273,17 +278,10 @@ class _SetCountryScreenState extends State<SetCountryScreen> {
                                       boxShadow: [
                                         BoxShadow(
                                           color: Colors.black.withValues(
-                                            alpha: 0.04,
+                                            alpha: 0.06,
                                           ),
-                                          offset: const Offset(0, 4),
-                                          blurRadius: 32,
-                                        ),
-                                        BoxShadow(
-                                          color: Colors.black.withValues(
-                                            alpha: 0.12,
-                                          ),
-                                          offset: const Offset(0, 4),
-                                          blurRadius: 4,
+                                          offset: const Offset(0, 3),
+                                          blurRadius: 8,
                                         ),
                                       ],
                                     ),
@@ -328,7 +326,6 @@ class _SetCountryScreenState extends State<SetCountryScreen> {
     );
   }
 
-  // 柔和擴散光暈渲染器（無硬邊界）
   Widget _buildSoftGlowOrb({
     double? left,
     double? right,

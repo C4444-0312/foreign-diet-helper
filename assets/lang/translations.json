@@ -71,7 +71,10 @@
     "network_lost_title": "No Internet Connection",
     "network_lost_desc": "Please check your Wi-Fi or cellular mobile data.\nThe app will automatically resume once connected.",
     "network_retry_btn": "Retry Connection",
-    "network_retry_failed": "No internet connection detected. Please check your settings."
+    "network_retry_failed": "No internet connection detected. Please check your settings.",
+    "camera_permission_title": "Camera Permission Required",
+    "camera_permission_desc": "Camera access was denied. Please enable it in device settings, or tap the gallery icon below to upload a menu photo.",
+    "camera_permission_retry": "Retry"
   },
   "Traditional Chinese": {
     "hello": "哈囉！",
@@ -145,7 +148,10 @@
     "network_lost_title": "無網際網路連線",
     "network_lost_desc": "請檢查您的 Wi-Fi 或行動數據網路。\n連線成功後將自動解鎖並恢復使用。",
     "network_retry_btn": "重新嘗試",
-    "network_retry_failed": "仍未偵測到網路連線，請檢查 Wi-Fi 或行動網路！"
+    "network_retry_failed": "仍未偵測到網路連線，請檢查 Wi-Fi 或行動網路！",
+    "camera_permission_title": "未取得相機權限",
+    "camera_permission_desc": "相機存取權限遭拒。請至手機設定開啟權限，或點擊左下角從相簿匯入菜單照片。",
+    "camera_permission_retry": "重新嘗試"
   },
   "Vietnamese": {
     "hello": "Xin chào!",
@@ -219,7 +225,10 @@
     "network_lost_title": "Không có kết nối Internet",
     "network_lost_desc": "Vui lòng kiểm tra Wi-Fi hoặc dữ liệu di động của bạn.\nỨng dụng sẽ tự động tiếp tục khi có kết nối lại.",
     "network_retry_btn": "Thử lại",
-    "network_retry_failed": "Vẫn chưa phát hiện kết nối mạng. Vui lòng kiểm tra cài đặt!"
+    "network_retry_failed": "Vẫn chưa phát hiện kết nối mạng. Vui lòng kiểm tra cài đặt!",
+    "camera_permission_title": "Cần quyền truy cập máy ảnh",
+    "camera_permission_desc": "Quyền máy ảnh bị từ chối. Vui lòng bật trong cài đặt thiết bị hoặc nhấn biểu tượng thư viện bên dưới để chọn ảnh thực đơn.",
+    "camera_permission_retry": "Thử lại"
   },
   "Japanese": {
     "hello": "こんにちは！",
@@ -293,7 +302,10 @@
     "network_lost_title": "インターネット接続がありません",
     "network_lost_desc": "Wi-Fiまたはモバイルデータ通信を確認してください。\n接続されると自動的に再開されます。",
     "network_retry_btn": "再試行",
-    "network_retry_failed": "ネットワーク接続が検出されませんでした。設定を確認してください！"
+    "network_retry_failed": "ネットワーク接続が検出されませんでした。設定を確認してください！",
+    "camera_permission_title": "カメラの権限が必要です",
+    "camera_permission_desc": "カメラへのアクセスが拒否されました。端末の設定で許可するか、左下のギャラリーからメニュー写真を選択してください。",
+    "camera_permission_retry": "再試行"
   },
   "Korean": {
     "hello": "안녕하세요!",
@@ -367,7 +379,10 @@
     "network_lost_title": "인터넷 연결 없음",
     "network_lost_desc": "Wi-Fi 또는 모바일 데이터를 확인해 주세요.\n연결되면 앱이 자동으로 정상 작동합니다.",
     "network_retry_btn": "다시 시도",
-    "network_retry_failed": "인터넷 연결이 감지되지 않았습니다. 설정을 확인해 주세요!"
+    "network_retry_failed": "인터넷 연결이 감지되지 않았습니다. 설정을 확인해 주세요!",
+    "camera_permission_title": "카메라 권한이 필요합니다",
+    "camera_permission_desc": "카메라 접근이 거부되었습니다. 기기 설정에서 권한을 허용하거나 아래 갤러리 아이콘을 눌러 메뉴 사진을 선택해 주세요.",
+    "camera_permission_retry": "다시 시도"
   },
   "Thai": {
     "hello": "สวัสดี!",
@@ -441,7 +456,10 @@
     "network_lost_title": "ไม่มีการเชื่อมต่ออินเทอร์เน็ต",
     "network_lost_desc": "โปรดตรวจสอบ Wi-Fi หรือข้อมูลมือถือของคุณ\nแอปจะกลับมาทำงานโดยอัตโนมัติเมื่อเชื่อมต่อแล้ว",
     "network_retry_btn": "ลองอีกครั้ง",
-    "network_retry_failed": "ยังตรวจไม่พบการเชื่อมต่ออินเทอร์เน็ต โปรดตรวจสอบการตั้งค่า!"
+    "network_retry_failed": "ยังตรวจไม่พบการเชื่อมต่ออินเทอร์เน็ต โปรดตรวจสอบการตั้งค่า!",
+    "camera_permission_title": "ต้องได้รับอนุญาตใช้งานกล้อง",
+    "camera_permission_desc": "สิทธิ์การใช้งานกล้องถูกปฏิเสธ โปรดเปิดใช้งานในการตั้งค่าอุปกรณ์ หรือแตะไอคอนแกลเลอรีด้านล่างเพื่อเลือกรูปเมนู",
+    "camera_permission_retry": "ลองอีกครั้ง"
   },
   "Indonesian": {
     "hello": "Halo!",
@@ -515,7 +533,10 @@
     "network_lost_title": "Tidak Ada Koneksi Internet",
     "network_lost_desc": "Silakan periksa Wi-Fi atau data seluler Anda.\nAplikasi akan otomatis pulih setelah terhubung.",
     "network_retry_btn": "Coba Lagi",
-    "network_retry_failed": "Belum ada koneksi internet yang terdeteksi. Silakan periksa pengaturan!"
+    "network_retry_failed": "Belum ada koneksi internet yang terdeteksi. Silakan periksa pengaturan!",
+    "camera_permission_title": "Izin Kamera Diperlukan",
+    "camera_permission_desc": "Akses kamera ditolak. Silakan aktifkan di pengaturan perangkat, atau ketuk ikon galeri di bawah untuk mengunggah foto menu.",
+    "camera_permission_retry": "Coba Lagi"
   },
   "Malay": {
     "hello": "Helo!",
@@ -589,7 +610,10 @@
     "network_lost_title": "Tiada Sambungan Internet",
     "network_lost_desc": "Sila periksa Wi-Fi atau data mudah alih anda.\nAplikasi akan menyambung semula secara automatik selepas disambungkan.",
     "network_retry_btn": "Cuba Semula",
-    "network_retry_failed": "Tiada sambungan internet dikesan. Sila periksa tetapan anda!"
+    "network_retry_failed": "Tiada sambungan internet dikesan. Sila periksa tetapan anda!",
+    "camera_permission_title": "Kebenaran Kamera Diperlukan",
+    "camera_permission_desc": "Akses kamera ditolak. Sila aktifkan dalam tetapan peranti, atau ketik ikon galeri di bawah untuk memuat naik foto menu.",
+    "camera_permission_retry": "Cuba Semula"
   },
   "Filipino": {
     "hello": "Kamusta!",
@@ -663,7 +687,10 @@
     "network_lost_title": "Walang Koneksyon sa Internet",
     "network_lost_desc": "Pakisuri ang iyong Wi-Fi o cellular mobile data.\nAwtomatikong magpapatuloy ang app kapag nakakonekta na.",
     "network_retry_btn": "Subukan Muli",
-    "network_retry_failed": "Walang natukoy na koneksyon sa internet. Pakisuri ang iyong mga setting!"
+    "network_retry_failed": "Walang natukoy na koneksyon sa internet. Pakisuri ang iyong mga setting!",
+    "camera_permission_title": "Kailangan ng Pahintulot sa Camera",
+    "camera_permission_desc": "Tinanggihan ang access sa camera. Paki-enable sa mga setting ng device, o i-tap ang gallery icon sa ibaba upang pumili ng larawan ng menu.",
+    "camera_permission_retry": "Subukan Muli"
   },
   "Spanish": {
     "hello": "¡Hola!",
@@ -737,7 +764,10 @@
     "network_lost_title": "Sin conexión a Internet",
     "network_lost_desc": "Por favor, comprueba tu Wi-Fi o datos móviles.\nLa aplicación se reanudará automáticamente al conectarse.",
     "network_retry_btn": "Reintentar",
-    "network_retry_failed": "No se detectó conexión a internet. ¡Por favor, revisa tus ajustes!"
+    "network_retry_failed": "No se detectó conexión a internet. ¡Por favor, revisa tus ajustes!",
+    "camera_permission_title": "Permiso de cámara requerido",
+    "camera_permission_desc": "Se denegó el acceso a la cámara. Actívalo en los ajustes del dispositivo o toca el ícono de galería abajo para subir una foto del menú.",
+    "camera_permission_retry": "Reintentar"
   },
   "French": {
     "hello": "Bonjour !",
@@ -811,7 +841,10 @@
     "network_lost_title": "Aucune connexion Internet",
     "network_lost_desc": "Veuillez vérifier votre Wi-Fi ou vos données mobiles.\nL'application reprendra automatiquement une fois connectée.",
     "network_retry_btn": "Réessayer",
-    "network_retry_failed": "Aucune connexion Internet détectée. Veuillez vérifier vos paramètres !"
+    "network_retry_failed": "Aucune connexion Internet détectée. Veuillez vérifier vos paramètres !",
+    "camera_permission_title": "Autorisation caméra requise",
+    "camera_permission_desc": "L'accès à la caméra a été refusé. Veuillez l'activer dans les paramètres ou appuyer sur la galerie ci-dessous pour importer une photo du menu.",
+    "camera_permission_retry": "Réessayer"
   },
   "German": {
     "hello": "Hallo!",
@@ -885,7 +918,10 @@
     "network_lost_title": "Keine Internetverbindung",
     "network_lost_desc": "Bitte überprüfen Sie Ihr WLAN oder Ihre mobilen Daten.\nDie App wird automatisch fortgesetzt, sobald eine Verbindung besteht.",
     "network_retry_btn": "Wiederholen",
-    "network_retry_failed": "Keine Internetverbindung erkannt. Bitte überprüfen Sie Ihre Einstellungen!"
+    "network_retry_failed": "Keine Internetverbindung erkannt. Bitte überprüfen Sie Ihre Einstellungen!",
+    "camera_permission_title": "Kameraberechtigung erforderlich",
+    "camera_permission_desc": "Kamerazugriff verweigert. Bitte aktivieren Sie ihn in den Geräteeinstellungen oder wählen Sie unten ein Menüfoto aus der Galerie.",
+    "camera_permission_retry": "Erneut versuchen"
   },
   "Hindi": {
     "hello": "नमस्ते!",
@@ -959,7 +995,10 @@
     "network_lost_title": "कोई इंटरनेट कनेक्शन नहीं है",
     "network_lost_desc": "कृपया अपना वाई-फ़ाई या मोबाइल डेटा जांचें।\nकनेक्ट होने पर ऐप अपने आप सामान्य हो जाएगा।",
     "network_retry_btn": "पुनः प्रयास करें",
-    "network_retry_failed": "कोई इंटरनेट कनेक्शन नहीं मिला। कृपया अपनी सेटिंग्स जांचें!"
+    "network_retry_failed": "कोई इंटरनेट कनेक्शन नहीं मिला। कृपया अपनी सेटिंग्स जांचें!",
+    "camera_permission_title": "कैमरा अनुमति आवश्यक है",
+    "camera_permission_desc": "कैमरा एक्सेस अस्वीकार कर दिया गया है। कृपया डिवाइस सेटिंग्स में इसे सक्षम करें, या मेनू फ़ोटो चुनने के लिए नीचे गैलरी आइकन पर टैप करें।",
+    "camera_permission_retry": "पुनः प्रयास करें"
   },
   "Myanmar": {
     "hello": "မင်္ဂလာပါ!",
@@ -1033,6 +1072,9 @@
     "network_lost_title": "အင်တာနက် ချိတ်ဆက်မှု မရှိပါ",
     "network_lost_desc": "ကျေးဇူးပြု၍ သင်၏ Wi-Fi သို့မဟုတ် မိုဘိုင်းဒေတာကို စစ်ဆေးပါ။\nချိတ်ဆက်ပြီးသည်နှင့် အက်ပ်သည် အလိုအလျောက် ပြန်လည်အလုပ်လုပ်ပါမည်။",
     "network_retry_btn": "ပြန်လည်ကြိုးစားမည်",
-    "network_retry_failed": "အင်တာနက် ချိတ်ဆက်မှု မတွေ့သေးပါ။ ဆက်တင်များကို စစ်ဆေးပါ!"
+    "network_retry_failed": "အင်တာနက် ချိတ်ဆက်မှု မတွေ့သေးပါ။ ဆက်တင်များကို စစ်ဆေးပါ!",
+    "camera_permission_title": "ကင်မရာ ခွင့်ပြုချက် လိုအပ်ပါသည်",
+    "camera_permission_desc": "ကင်မရာအသုံးပြုခွင့် ငြင်းပယ်ခံရပါသည်။ စက်ဆက်တင်တွင် ဖွင့်ပေးပါ သို့မဟုတ် အောက်ပါပြခန်းအိုင်ကွန်ကို နှိပ်၍ မီနူးပုံရွေးချယ်ပါ။",
+    "camera_permission_retry": "ပြန်လည်ကြိုးစားမည်"
   }
 }
