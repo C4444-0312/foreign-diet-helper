@@ -58,7 +58,6 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
 
-  bool _isSearchFocused = false;
   Timer? _searchDebounce;
   Timer? _mapUpdateDebounce;
 
@@ -123,25 +122,15 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
   @override
   void initState() {
     super.initState();
-    _searchFocusNode.addListener(_onSearchFocusChanged);
     _loadTranslations();
     _fetchRestaurantsData();
     _locateUser(moveToPosition: false);
-  }
-
-  void _onSearchFocusChanged() {
-    if (mounted && _isSearchFocused != _searchFocusNode.hasFocus) {
-      setState(() {
-        _isSearchFocused = _searchFocusNode.hasFocus;
-      });
-    }
   }
 
   @override
   void dispose() {
     _searchDebounce?.cancel();
     _mapUpdateDebounce?.cancel();
-    _searchFocusNode.removeListener(_onSearchFocusChanged);
     _searchFocusNode.dispose();
     _positionStreamSubscription?.cancel();
     _searchController.dispose();
@@ -875,6 +864,7 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
                     child: TextField(
                       focusNode: _searchFocusNode,
                       controller: _searchController,
+                      onTapOutside: (_) => _searchFocusNode.unfocus(),
                       onChanged: (value) {
                         _searchQuery = value;
                         _searchDebounce?.cancel();
@@ -1255,216 +1245,230 @@ class _RestaurantMapScreenState extends State<RestaurantMapScreen>
               ),
             ),
 
-          // 🏪 7. 店家詳細資訊彈出卡片
-          if (_selectedRestaurant != null && !_isSearchFocused)
+          // 🏪 7. 店家詳細資訊彈出卡片（局部監聽鍵盤高度）
+          if (_selectedRestaurant != null)
             Positioned(
               bottom: 45,
               left: 16,
               right: 16,
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withAlpha((0.15 * 255).round()),
-                      blurRadius: 15,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          _selectedRestaurant!.flag,
-                          style: const TextStyle(fontSize: 22),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _selectedRestaurant!.name,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF1F2937),
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Builder(
-                          builder: (context) {
-                            final bool isOpen = isRestaurantOpenNow(
-                              _selectedRestaurant!.operatingHours,
-                            );
-                            return Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isOpen
-                                    ? const Color(0xFFECFDF5)
-                                    : const Color(0xFFF3F4F6),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: isOpen
-                                      ? const Color(0xFFA7F3D0)
-                                      : const Color(0xFFE5E7EB),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      color: isOpen
-                                          ? const Color(0xFF10B981)
-                                          : const Color(0xFF9CA3AF),
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    isOpen ? _t('open_now') : _t('closed_now'),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: isOpen
-                                          ? const Color(0xFF047857)
-                                          : const Color(0xFF6B7280),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(width: 8),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.close,
-                            color: Colors.grey,
-                            size: 20,
-                          ),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: () {
-                            setState(() => _selectedRestaurant = null);
-                            _rebuildMarkersOnly();
-                          },
+              child: Builder(
+                builder: (context) {
+                  if (MediaQuery.viewInsetsOf(context).bottom > 0) {
+                    return const SizedBox.shrink();
+                  }
+                  return Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withAlpha((0.15 * 255).round()),
+                          blurRadius: 15,
+                          offset: const Offset(0, 4),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF9FAFB),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFF3F4F6)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.access_time_rounded,
-                            size: 15,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              _selectedRestaurant!.flag,
+                              style: const TextStyle(fontSize: 22),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _selectedRestaurant!.name,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF1F2937),
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Builder(
+                              builder: (context) {
+                                final bool isOpen = isRestaurantOpenNow(
+                                  _selectedRestaurant!.operatingHours,
+                                );
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isOpen
+                                        ? const Color(0xFFECFDF5)
+                                        : const Color(0xFFF3F4F6),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: isOpen
+                                          ? const Color(0xFFA7F3D0)
+                                          : const Color(0xFFE5E7EB),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          color: isOpen
+                                              ? const Color(0xFF10B981)
+                                              : const Color(0xFF9CA3AF),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        isOpen
+                                            ? _t('open_now')
+                                            : _t('closed_now'),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: isOpen
+                                              ? const Color(0xFF047857)
+                                              : const Color(0xFF6B7280),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.close,
+                                color: Colors.grey,
+                                size: 20,
+                              ),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              onPressed: () {
+                                setState(() => _selectedRestaurant = null);
+                                _rebuildMarkersOnly();
+                              },
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF9FAFB),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFF3F4F6)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.access_time_rounded,
+                                size: 15,
+                                color: Color(0xFF6B7280),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                '${_t('operating_hours_title')}: ',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF4B5563),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  getTodayHoursDisplay(
+                                    _selectedRestaurant!.operatingHours,
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: Color(0xFF1F2937),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '📍 ${_t('address_label')}: ${_selectedRestaurant!.address}',
+                          style: const TextStyle(
+                            fontSize: 12.5,
                             color: Color(0xFF6B7280),
                           ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '${_t('operating_hours_title')}: ',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF4B5563),
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              getTodayHoursDisplay(
-                                _selectedRestaurant!.operatingHours,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 46,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF5F33E1),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
                               ),
+                            ),
+                            icon: const Icon(Icons.map_outlined, size: 18),
+                            label: Text(
+                              _t('google_map_navigate'),
                               style: const TextStyle(
-                                fontSize: 12.5,
-                                color: Color(0xFF1F2937),
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
                               ),
-                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onPressed: () => _openGoogleMap(
+                              _selectedRestaurant!.point.latitude,
+                              _selectedRestaurant!.point.longitude,
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '📍 ${_t('address_label')}: ${_selectedRestaurant!.address}',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: Color(0xFF6B7280),
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 46,
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF5F33E1),
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
                         ),
-                        icon: const Icon(Icons.map_outlined, size: 18),
-                        label: Text(
-                          _t('google_map_navigate'),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                        ),
-                        onPressed: () => _openGoogleMap(
-                          _selectedRestaurant!.point.latitude,
-                          _selectedRestaurant!.point.longitude,
-                        ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
             ),
 
-          // 🧭 8. 定位羅盤按鈕
-          if (_selectedRestaurant == null &&
-              !hasSearchQuery &&
-              !_isSearchFocused)
+          // 🧭 8. 定位羅盤按鈕（局部監聽鍵盤高度）
+          if (_selectedRestaurant == null && !hasSearchQuery)
             Positioned(
               bottom: 50,
               right: 16,
-              child: FloatingActionButton(
-                mini: true,
-                backgroundColor: _isTrackingUser
-                    ? const Color(0xFF5F33E1)
-                    : const Color(0xFF8EA0D4),
-                shape: const CircleBorder(),
-                onPressed: () => _locateUser(moveToPosition: true),
-                child: const Icon(
-                  Icons.explore_outlined,
-                  color: Colors.white,
-                ),
+              child: Builder(
+                builder: (context) {
+                  if (MediaQuery.viewInsetsOf(context).bottom > 0) {
+                    return const SizedBox.shrink();
+                  }
+                  return FloatingActionButton(
+                    mini: true,
+                    backgroundColor: _isTrackingUser
+                        ? const Color(0xFF5F33E1)
+                        : const Color(0xFF8EA0D4),
+                    shape: const CircleBorder(),
+                    onPressed: () => _locateUser(moveToPosition: true),
+                    child: const Icon(
+                      Icons.explore_outlined,
+                      color: Colors.white,
+                    ),
+                  );
+                },
               ),
             ),
         ],

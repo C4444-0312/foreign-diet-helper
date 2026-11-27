@@ -7,6 +7,9 @@ import 'package:http/http.dart' as http;
 import 'menu_scanner_screen.dart';
 import '../utils/language_helper.dart';
 
+typedef _JsonMap = Map<String, dynamic>;
+typedef _IngredientLookup = Map<String, _JsonMap>;
+
 class AiFoodAdviserScreen extends StatefulWidget {
   final List<String>? scannedDishes;
   final Map<String, bool>? dishInDatabase;
@@ -32,13 +35,11 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
   final ScrollController _scrollController = ScrollController();
   final FocusNode _chatFocusNode = FocusNode();
 
-  bool _isInputFocused = false;
-
   String _currentLanguage = 'English';
-  Map<String, dynamic> _localizedStrings = {};
+  _JsonMap _localizedStrings = {};
 
   bool _isAnalyzing = false;
-  final List<Map<String, dynamic>> _messages = [];
+  final List<_JsonMap> _messages = [];
 
   final List<String> _cachedFavorites = [];
   final List<String> _cachedHated = [];
@@ -52,30 +53,20 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
   @override
   void initState() {
     super.initState();
-    _chatFocusNode.addListener(_onChatFocusChanged);
     _loadTranslations().then((_) {
+      if (!mounted) return;
       if (widget.scannedDishes != null && widget.scannedDishes!.isNotEmpty) {
         _runMenuAnalysis();
       } else {
-        if (mounted) {
-          setState(() {
-            _messages.add({
-              "text": _t('welcome_msg'),
-              "isUser": false,
-            });
+        setState(() {
+          _messages.add({
+            "text": _t('welcome_msg'),
+            "isUser": false,
           });
-        }
+        });
         _preloadUserPreferences();
       }
     });
-  }
-
-  void _onChatFocusChanged() {
-    if (mounted && _isInputFocused != _chatFocusNode.hasFocus) {
-      setState(() {
-        _isInputFocused = _chatFocusNode.hasFocus;
-      });
-    }
   }
 
   @override
@@ -90,7 +81,6 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
 
   @override
   void dispose() {
-    _chatFocusNode.removeListener(_onChatFocusChanged);
     _messageController.dispose();
     _scrollController.dispose();
     _chatFocusNode.dispose();
@@ -105,7 +95,7 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
       final String jsonContent = await DefaultAssetBundle.of(
         context,
       ).loadString('assets/lang/translations.json');
-      final Map<String, dynamic> totalMap = json.decode(jsonContent);
+      final _JsonMap totalMap = json.decode(jsonContent);
       if (mounted && totalMap.containsKey(_currentLanguage)) {
         setState(() {
           _localizedStrings = totalMap[_currentLanguage];
@@ -119,7 +109,7 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
   String _t(String key) => _localizedStrings[key] ?? key;
 
   Future<String> _callGeminiApi(
-    Map<String, dynamic> requestBody, {
+    _JsonMap requestBody, {
     int timeoutSec = 35,
   }) async {
     String lastErrorMessage = '';
@@ -140,7 +130,7 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
               .timeout(Duration(seconds: timeoutSec));
 
           if (response.statusCode == 200) {
-            final Map<String, dynamic> data =
+            final _JsonMap data =
                 jsonDecode(utf8.decode(response.bodyBytes));
             final candidates = data['candidates'] as List<dynamic>?;
             if (candidates != null && candidates.isNotEmpty) {
@@ -169,11 +159,11 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
     throw Exception("所有候選模型連線失敗: $lastErrorMessage");
   }
 
-  Future<Map<String, Map<String, dynamic>>> _fetchUserPreferences() async {
+  Future<_IngredientLookup> _fetchUserPreferences()   async {
     final String uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     final ingSnapshot =
         await FirebaseFirestore.instance.collection('ingredient').get();
-    final Map<String, Map<String, dynamic>> ingredientLookup = {
+    final Map<String, _JsonMap> ingredientLookup = {
       for (var doc in ingSnapshot.docs) doc.id: doc.data(),
     };
 
@@ -237,7 +227,7 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
     widget.onAnalysisClear?.call();
 
     try {
-      final Map<String, Map<String, dynamic>> ingredientLookup =
+      final Map<String, _JsonMap> ingredientLookup =
           await _fetchUserPreferences();
 
       final List<String> dishesPromptList = [];
@@ -253,7 +243,7 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
                     ingredientLookup[ingId]!,
                     _currentLanguage,
                   );
-                } else if (ingId is Map<String, dynamic>) {
+                } else if (ingId is _JsonMap) {
                   return LanguageHelper.getIngredientName(
                     ingId,
                     _currentLanguage,
@@ -281,8 +271,7 @@ The user has the following food preferences:
 - Favorite Ingredients: ${_cachedFavorites.isEmpty ? 'None' : _cachedFavorites.join(', ')}
 - Hated Ingredients: ${_cachedHated.isEmpty ? 'None' : _cachedHated.join(', ')}
 
-Please evaluate ALL $totalDishesCount dishes below based ONLY on the user's taste and favorite/hated food preferences:
-${dishesPromptList.join('\n')}
+Please evaluate ALL $totalDishesCount dishes below based ONLY on the user's taste and favorite/hated food preferences:${dishesPromptList.join('\n')}
 
 Strict Instructions:
 1. COMPLETENESS (CRITICAL): There are exactly $totalDishesCount dishes in the input list. Your "recommendations" array MUST contain ALL $totalDishesCount dishes in the EXACT SAME ORDER (from first to last). NEVER skip, merge, or truncate any dish. Keep each "ingredients_summary" concise (5-8 words max) so all $totalDishesCount items fit cleanly.
@@ -345,7 +334,7 @@ Output exact JSON schema:
         cleanedJson = cleanedJson.replaceAll(RegExp(r'^```json\s*|```$'), '');
       }
 
-      final Map<String, dynamic> parsedResult = jsonDecode(cleanedJson.trim());
+      final _JsonMap parsedResult = jsonDecode(cleanedJson.trim());
 
       final String rawIntro =
           (parsedResult['analysis_intro'] ?? '').toString().trim();
@@ -404,7 +393,7 @@ Output exact JSON schema:
     }
 
     try {
-      Map<String, Map<String, dynamic>> ingredientLookup = {};
+      Map<String, _JsonMap> ingredientLookup = {};
       if (widget.scannedDishes != null && widget.scannedDishes!.isNotEmpty) {
         final ingSnap =
             await FirebaseFirestore.instance.collection('ingredient').get();
@@ -439,7 +428,7 @@ Output exact JSON schema:
                       ingredientLookup[e]!,
                       _currentLanguage,
                     );
-                  } else if (e is Map<String, dynamic>) {
+                  } else if (e is _JsonMap) {
                     return LanguageHelper.getIngredientName(
                       e,
                       _currentLanguage,
@@ -470,7 +459,7 @@ STRICT INSTRUCTIONS:
 5. Output plain text under 3-4 sentences.
 ''');
 
-      final List<Map<String, dynamic>> apiContents = [];
+      final List<_JsonMap> apiContents = [];
       for (var msg in _messages) {
         if (msg['isDishCard'] == true) continue;
 
@@ -571,9 +560,11 @@ STRICT INSTRUCTIONS:
   @override
   Widget build(BuildContext context) {
     final bool isModalMode = widget.scannedDishes != null;
-    final bool isKeyboardOpen = _isInputFocused;
+    // 對應 HomeScreen 中預留給底部導航列的 83px 高度
+    const double homeBottomDockHeight = 83.0;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: const Color(0xFFFFFFFF),
       appBar: isModalMode
           ? AppBar(
@@ -613,34 +604,40 @@ STRICT INSTRUCTIONS:
           ),
         ),
         child: SafeArea(
+          bottom: false,
           child: Padding(
-            padding: EdgeInsets.only(
-              left: 24.0,
-              right: 24.0,
-              top: isKeyboardOpen ? 6.0 : 16.0,
-              bottom: isKeyboardOpen ? 6.0 : 16.0,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 24.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Visibility(
-                  visible: !isModalMode && !isKeyboardOpen,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _t('ai_advisor_title'),
-                        style: const TextStyle(
-                          fontFamily: 'Lexend Deca',
-                          fontSize: 26,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF24252C),
+                // 1. 頂部標題（局部監聽鍵盤，不觸發整頁與列表重繪）
+                Builder(
+                  builder: (context) {
+                    final bool isKeyboardOpen =
+                        MediaQuery.viewInsetsOf(context).bottom > 0;
+                    if (isModalMode || isKeyboardOpen) {
+                      return const SizedBox(height: 6.0);
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 16.0),
+                        Text(
+                          _t('ai_advisor_title'),
+                          style: const TextStyle(
+                            fontFamily: 'Lexend Deca',
+                            fontSize: 26,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF24252C),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                  ),
+                        const SizedBox(height: 8),
+                      ],
+                    );
+                  },
                 ),
+
+                // 2. 聊天對話主框
                 Expanded(
                   child: Container(
                     padding: const EdgeInsets.all(16),
@@ -697,49 +694,58 @@ STRICT INSTRUCTIONS:
                                   ),
                                 ),
                         ),
-                        Visibility(
-                          visible: !isKeyboardOpen,
-                          child: Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 10,
-                            ),
-                            margin: const EdgeInsets.only(top: 12, bottom: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFFBEB)
-                                  .withValues(alpha: 0.95),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: const Color(0xFFFEF3C7),
-                                width: 1.2,
+
+                        // 3. 免責聲明（鍵盤開啟時隱藏，按返回鍵關閉鍵盤立即恢復）
+                        Builder(
+                          builder: (context) {
+                            final bool isKeyboardOpen =
+                                MediaQuery.viewInsetsOf(context).bottom > 0;
+                            if (isKeyboardOpen) return const SizedBox.shrink();
+                            return Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
                               ),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Icon(
-                                  Icons.warning_amber_rounded,
-                                  color: Color(0xFFD97706),
-                                  size: 18,
+                              margin: const EdgeInsets.only(top: 12, bottom: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFFBEB)
+                                    .withValues(alpha: 0.95),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: const Color(0xFFFEF3C7),
+                                  width: 1.2,
                                 ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    _t('disclaimer_watermark'),
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Color(0xFFB45309),
-                                      fontWeight: FontWeight.w600,
-                                      height: 1.4,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(
+                                    Icons.warning_amber_rounded,
+                                    color: Color(0xFFD97706),
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _t('disclaimer_watermark'),
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: Color(0xFFB45309),
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.4,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ),
+                                ],
+                              ),
+                            );
+                          },
                         ),
+
                         const SizedBox(height: 8),
+
+                        // 4. 底部訊息輸入框
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
@@ -763,6 +769,7 @@ STRICT INSTRUCTIONS:
                                   focusNode: _chatFocusNode,
                                   controller: _messageController,
                                   enabled: !_isAnalyzing,
+                                  onTapOutside: (_) => _chatFocusNode.unfocus(),
                                   style: const TextStyle(
                                     fontFamily: 'Lexend Deca',
                                     fontSize: 14,
@@ -797,6 +804,24 @@ STRICT INSTRUCTIONS:
                       ],
                     ),
                   ),
+                ),
+
+                // 5. 底部動態間距：扣除父層已預留的 83px，消除鍵盤上方白色斷層
+                Builder(
+                  builder: (context) {
+                    final double keyboardHeight =
+                        MediaQuery.viewInsetsOf(context).bottom;
+                    final double bottomSafePadding =
+                        MediaQuery.paddingOf(context).bottom;
+
+                    if (keyboardHeight > 0) {
+                      final double effectiveInset =
+                          (keyboardHeight - homeBottomDockHeight)
+                              .clamp(0.0, double.infinity);
+                      return SizedBox(height: effectiveInset + 8.0);
+                    }
+                    return SizedBox(height: bottomSafePadding + 16.0);
+                  },
                 ),
               ],
             ),
