@@ -271,18 +271,23 @@ The user has the following food preferences:
 - Favorite Ingredients: ${_cachedFavorites.isEmpty ? 'None' : _cachedFavorites.join(', ')}
 - Hated Ingredients: ${_cachedHated.isEmpty ? 'None' : _cachedHated.join(', ')}
 
-Please evaluate ALL $totalDishesCount dishes below based ONLY on the user's taste and favorite/hated food preferences:${dishesPromptList.join('\n')}
+Please evaluate ALL $totalDishesCount dishes below based ONLY on the user's taste and favorite/hated food preferences:
+${dishesPromptList.join('\n')}
 
 Strict Instructions:
 1. COMPLETENESS (CRITICAL): There are exactly $totalDishesCount dishes in the input list. Your "recommendations" array MUST contain ALL $totalDishesCount dishes in the EXACT SAME ORDER (from first to last). NEVER skip, merge, or truncate any dish. Keep each "ingredients_summary" concise (5-8 words max) so all $totalDishesCount items fit cleanly.
-2. STRICT GUARDRAIL: DO NOT mention food allergies, allergic reactions, medical restrictions, or guarantee that food is 100% safe. Focus strictly on culinary match, flavor profiles, and preference compatibility.
-3. Match Percentage (0-100%): Calculate match score. If a dish contains any hated ingredient, drop score below 50%.
-4. Ingredients Summary: Briefly list key ingredients in "$_currentLanguage".
-5. Warning message: If it contains hated ingredients, state so politely in "$_currentLanguage" (e.g., 'Contains Peanuts'). Otherwise, return an empty string "".
+2. STRICT SAFETY GUARDRAIL: Focus strictly on culinary match, flavor profiles, and preference compatibility. NEVER guarantee that any dish is 100% safe, allergen-free, or completely free of a hated ingredient, and NEVER use reassuring phrases like "安心享用", "放心吃", "完全沒問題", "已排除所有...", or "保證不含...". Unverified dishes are only estimates, and actual recipes, sauces, fried batters, creamers, or shared equipment may vary.
+3. HONEST INGREDIENT GROUNDING: Only mention the user's favorite ingredients if they are verified in the database or genuinely standard for that dish. NEVER invent or force favorite ingredients (e.g., garlic, rice wine) onto unrelated dishes.
+4. Match Percentage (0-100%, MUST align with UI colors):
+   - 90-100%: Contains NO hated ingredients AND includes one or more favorite ingredients.
+   - 60-89%: Neutral match — contains NO hated ingredients (even if it contains no favorite ingredients, e.g., plain tea or fruit tea, keep the score >= 60).
+   - 0-49%: Contains or likely contains any hated ingredient (including common hidden ingredients such as milk/butter/creamer in bread, fried batter, creamy sauces, or milk tea, and wheat in noodles or soy sauce).
+5. Ingredients Summary: Briefly list key ingredients in "$_currentLanguage".
+6. Warning message: If "match_percentage" is below 50 (contains or likely contains a hated ingredient), state so politely in "$_currentLanguage" (e.g., 'Contains Peanuts' or 'May contain Milk'). If "match_percentage" is 60 or above, MUST return an empty string "".
 
-Output exact JSON schema:
+Output exact JSON schema (all text values MUST be in "$_currentLanguage"):
 {
-  "analysis_intro": "2-sentence menu overview analyzing options based on likes/dislikes.",
+  "analysis_intro": "2-sentence menu overview in $_currentLanguage based on likes/dislikes, briefly noting that actual ingredients may vary and should be confirmed with staff without making safety guarantees.",
   "recommendations": [
     {"dish_name": "Exact dish name with letter code", "match_percentage": 95, "ingredients_summary": "Short ingredients list", "warning_msg": ""}
   ]

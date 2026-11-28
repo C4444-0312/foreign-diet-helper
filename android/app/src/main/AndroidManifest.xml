@@ -18,7 +18,7 @@
     </queries>    
     
     <application
-        android:label="foreign_diet_helper"
+        android:label="Foreign Diet Helper"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
         android:allowBackup="false"         
