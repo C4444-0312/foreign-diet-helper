@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:http/http.dart' as http;
-import 'menu_scanner_screen.dart';
+import '../services/gemini_proxy_service.dart';
 import '../utils/language_helper.dart';
 
 typedef _JsonMap = Map<String, dynamic>;
@@ -115,51 +114,72 @@ class _AiFoodAdviserScreenState extends State<AiFoodAdviserScreen> {
     String lastErrorMessage = '';
 
     for (String model in _candidateModels) {
-      final Uri url = Uri.parse(
-        'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=${MenuScannerScreen.geminiApiKey}',
-      );
-
       for (int retry = 0; retry <= 2; retry++) {
+        late final int statusCode;
+        late final String rawBody;
+        late final List<int> bodyBytes;
+        late final String? retryAfter;
+
         try {
-          final response = await http
-              .post(
-                url,
-                headers: {'Content-Type': 'application/json'},
-                body: jsonEncode(requestBody),
-              )
-              .timeout(Duration(seconds: timeoutSec));
-
-          if (response.statusCode == 200) {
-            final _JsonMap data =
-                jsonDecode(utf8.decode(response.bodyBytes));
-            final candidates = data['candidates'] as List<dynamic>?;
-            if (candidates != null && candidates.isNotEmpty) {
-              final text = candidates[0]['content']?['parts']?[0]?['text'];
-              if (text != null) return text.toString().trim();
-            }
-            throw Exception("AI 未能產出有效文字");
-          }
-
-          if (response.statusCode == 503) {
-            debugPrint(
-              "⚠️ 模型 $model 遇到 503 負載過高，等待 ${2000 * (retry + 1)}ms 後重試...",
-            );
-            await Future.delayed(Duration(milliseconds: 2000 * (retry + 1)));
-            continue;
-          }
-
-          lastErrorMessage = "${response.statusCode} -${response.body}";
-          break;
+          final response = await GeminiProxyService.generateContent(
+            model: model,
+            requestBody: requestBody,
+            timeoutSec: timeoutSec,
+          );
+          statusCode = response.statusCode;
+          rawBody = response.body;
+          bodyBytes = response.bodyBytes;
+          retryAfter = response.headers['retry-after'];
         } catch (e) {
+          // 登入狀態錯誤直接中止，避免無效重複重試
+          if (e is FirebaseAuthException ||
+              e.toString().contains('請先登入') ||
+              e.toString().contains('無法取得登入憑證')) {
+            rethrow;
+          }
           lastErrorMessage = e.toString();
           await Future.delayed(const Duration(milliseconds: 1000));
+          continue;
         }
+
+        if (statusCode == 200) {
+          final _JsonMap data = jsonDecode(utf8.decode(bodyBytes));
+          final candidates = data['candidates'] as List<dynamic>?;
+          if (candidates != null && candidates.isNotEmpty) {
+            final text = candidates[0]['content']?['parts']?[0]?['text'];
+            if (text != null) return text.toString().trim();
+          }
+          throw Exception("AI 未能產出有效文字");
+        }
+
+        if (statusCode == 503) {
+          debugPrint(
+            "⚠️ 模型 $model 遇到 503 負載過高，等待 ${2000 * (retry + 1)}ms 後重試...",
+          );
+          await Future.delayed(Duration(milliseconds: 2000 * (retry + 1)));
+          continue;
+        }
+
+        // 401、413 與 Worker 端 UID 限流（帶 Retry-After）換模型也不會成功，直接中止
+        if (statusCode == 401) {
+          throw Exception("登入憑證已失效，請重新登入後再試");
+        }
+        if (statusCode == 413) {
+          throw Exception("請求資料過大，請精簡後再試");
+        }
+        if (statusCode == 429 &&
+            (retryAfter != null || rawBody.contains('Rate limit exceeded'))) {
+          throw Exception("操作過於頻繁，請稍候再試");
+        }
+
+        lastErrorMessage = "$statusCode -$rawBody";
+        break;
       }
     }
     throw Exception("所有候選模型連線失敗: $lastErrorMessage");
   }
 
-  Future<_IngredientLookup> _fetchUserPreferences()   async {
+  Future<_IngredientLookup> _fetchUserPreferences() async {
     final String uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     final ingSnapshot =
         await FirebaseFirestore.instance.collection('ingredient').get();
@@ -271,8 +291,7 @@ The user has the following food preferences:
 - Favorite Ingredients: ${_cachedFavorites.isEmpty ? 'None' : _cachedFavorites.join(', ')}
 - Hated Ingredients: ${_cachedHated.isEmpty ? 'None' : _cachedHated.join(', ')}
 
-Please evaluate ALL $totalDishesCount dishes below based ONLY on the user's taste and favorite/hated food preferences:
-${dishesPromptList.join('\n')}
+Please evaluate ALL $totalDishesCount dishes below based ONLY on the user's taste and favorite/hated food preferences:${dishesPromptList.join('\n')}
 
 Strict Instructions:
 1. COMPLETENESS (CRITICAL): There are exactly $totalDishesCount dishes in the input list. Your "recommendations" array MUST contain ALL $totalDishesCount dishes in the EXACT SAME ORDER (from first to last). NEVER skip, merge, or truncate any dish. Keep each "ingredients_summary" concise (5-8 words max) so all $totalDishesCount items fit cleanly.
@@ -332,7 +351,7 @@ Output exact JSON schema (all text values MUST be in "$_currentLanguage"):
             "required": ["analysis_intro", "recommendations"],
           },
         },
-      }, timeoutSec: 50);
+      }, timeoutSec: 60);
 
       String cleanedJson = rawJsonText;
       if (cleanedJson.startsWith("```")) {
@@ -374,9 +393,17 @@ Output exact JSON schema (all text values MUST be in "$_currentLanguage"):
     } catch (e) {
       debugPrint("❌ AI 菜單分析失敗: $e");
       if (mounted) {
+        final String msg = e.toString().replaceFirst('Exception: ', '');
+        final bool isKnownUserMsg =
+            msg.contains('請先登入') ||
+            msg.contains('登入憑證') ||
+            msg.contains('操作過於頻繁') ||
+            msg.contains('請求資料過大');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text("${_t('analysis_failed')}: 伺服器目前繁忙，請稍後再試。"),
+            content: Text(
+              "${_t('analysis_failed')}: ${isKnownUserMsg ? msg : '伺服器目前繁忙，請稍後再試。'}",
+            ),
             backgroundColor: const Color(0xFFD33925),
             behavior: SnackBarBehavior.floating,
           ),
@@ -516,10 +543,17 @@ STRICT INSTRUCTIONS:
     } catch (e) {
       debugPrint("❌ AI 手動回應失敗: $e");
       if (mounted) {
+        final String raw = e.toString().replaceFirst('Exception: ', '');
+        final bool isKnownUserMsg =
+            raw.contains('請先登入') ||
+            raw.contains('登入憑證') ||
+            raw.contains('操作過於頻繁') ||
+            raw.contains('請求資料過大');
         setState(() {
           _messages.add({
-            "text":
-                "Sorry, I encountered an error connecting to the AI advisor. Please try again.",
+            "text": isKnownUserMsg
+                ? raw
+                : "Sorry, I encountered an error connecting to the AI advisor. Please try again.",
             "isUser": false,
           });
         });

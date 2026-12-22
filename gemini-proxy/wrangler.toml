@@ -1,0 +1,18 @@
+name = "foreign-diet-gemini-proxy"
+main = "src/index.js"
+compatibility_date = "2026-12-22"
+
+[vars]
+FIREBASE_PROJECT_ID = "foreign-diet-helper"
+# 正式網頁網域（多個請用半形逗號分隔，例如 "https://example.com,https://app.example.com"）
+ALLOWED_ORIGINS = ""
+# 本機 Flutter Web Debug（如 localhost:58032）專用，正式上線前建議改為 "false"
+ALLOW_LOCALHOST_CORS = "false"
+
+[[ratelimits]]
+name = "GEMINI_RATE_LIMITER"
+namespace_id = "1001"
+
+[ratelimits.simple]
+limit = 10
+period = 60

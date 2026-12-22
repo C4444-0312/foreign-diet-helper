@@ -2,7 +2,7 @@ import 'dart:io'; // 用於自動辨識手機系統語系
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // 引入 Firestore
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart'; // 引入 kIsWeb 判斷平台
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -13,14 +13,14 @@ class AuthService {
   // 監聽使用者登入狀態
   Stream<User?> get user => _auth.authStateChanges();
 
-// 初始化 GoogleSignIn (手機原生自動讀取版)
+  // 初始化 GoogleSignIn（僅手機端使用）
   static bool _initialized = false;
   Future<void> initializeGoogleSignIn() async {
-    if (_initialized) return;
-    
-    // 🎯 只要不傳入 clientId，Android/iOS 就會自動去讀取 google-services 的設定檔！
-    await _googleSignIn.initialize(); 
-
+    if (_initialized || kIsWeb) return;
+    await _googleSignIn.initialize(
+      serverClientId:
+          '410866759327-urmgqd6qt976rqdip93e4rrmog0h4uav.apps.googleusercontent.com',
+    );
     _initialized = true;
   }
 
@@ -30,20 +30,19 @@ class AuthService {
       UserCredential userCredential;
 
       if (kIsWeb) {
-        // Web
-        GoogleAuthProvider googleProvider = GoogleAuthProvider();
-
-        userCredential = await FirebaseAuth.instance.signInWithPopup(
-          googleProvider,
-        );
+        // Web 端直接使用 Firebase 彈窗登入，避開 google_sign_in_web 限制
+        final GoogleAuthProvider googleProvider = GoogleAuthProvider();
+        userCredential = await _auth.signInWithPopup(googleProvider);
       } else {
-        // Android / iOS
+        // Android / iOS 維持原本流程
         await initializeGoogleSignIn();
 
-        final GoogleSignInAccount googleUser = await _googleSignIn
-            .authenticate();
+        final GoogleSignInAccount? googleUser =
+            await _googleSignIn.authenticate();
+        if (googleUser == null) return null;
 
-        final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+        final GoogleSignInAuthentication googleAuth =
+            await googleUser.authentication;
 
         final OAuthCredential credential = GoogleAuthProvider.credential(
           idToken: googleAuth.idToken,
@@ -54,6 +53,7 @@ class AuthService {
 
       final User? user = userCredential.user;
 
+      // 核心：如果登入成功，觸發檢查與建立使用者資料的邏輯
       if (user != null) {
         await _initializeUserData(user);
       }
@@ -67,52 +67,40 @@ class AuthService {
 
   // 核心私有函式：檢查並建立使用者資料
   Future<void> _initializeUserData(User user) async {
-    // 定義該用戶在 Firestore 中的文件路徑，Document ID 直接使用使用者的 uid (也就是 Google ID)
-    final DocumentReference userDocRef = _db.collection('user').doc(user.uid);
-
-    // 嘗試讀取該文件
+    final DocumentReference userDocRef = _db.collection('users').doc(user.uid);
     final DocumentSnapshot docSnapshot = await userDocRef.get();
 
-    // 如果文件不存在，代表是「第一次登入」！
     if (!docSnapshot.exists) {
       print("新用戶首次登入...");
 
-      // 🌟 自動辨識語系與國籍功能
-      String detectedLanguage = 'en'; // 預設語言
-      String detectedNationality = 'US'; // 預設國籍
+      String detectedLanguage = 'en';
+      String detectedNationality = 'US';
 
-      try {
-        // Platform.localeName 會回傳如 "zh_TW"、"ja_JP"、"vi_VN" 的字串
-        String systemLocale = Platform.localeName;
-        if (systemLocale.contains('_')) {
-          List<String> localeParts = systemLocale.split('_');
-          detectedLanguage = localeParts[0]; // 取得前面的語言代碼 (如: zh)
-          detectedNationality = localeParts[1]; // 取得後面的地區/國籍代碼 (如: TW)
+      if (!kIsWeb) {
+        try {
+          String systemLocale = Platform.localeName;
+          if (systemLocale.contains('_')) {
+            List<String> localeParts = systemLocale.split('_');
+            detectedLanguage = localeParts[0];
+            detectedNationality = localeParts[1];
+          }
+        } catch (e) {
+          print("系統語系自動辨識失敗，使用預設值: $e");
         }
-      } catch (e) {
-        print("系統語系自動辨識失敗，使用預設值: $e");
       }
 
-      // 寫入基本使用者資料（完全符合你的欄位需求）
       await userDocRef.set({
-        'user_id': user.uid, // Google ID / Firebase UID
-        'role': 'user', // 預設為一般使用者
-        'name': user.displayName ?? 'New User', // Google 帳號名稱
-        'email': user.email ?? '', // Google 電子郵件
-        'nationality': detectedNationality, // 自動辨識出的國籍 (例如: TW)
-        'preferred_language': detectedLanguage, // 自動辨識出的優先語言 (例如: zh)
-        'avatar_url': user.photoURL ?? '', // Google 帳號頭像網址
-        'created_at': FieldValue.serverTimestamp(), // 伺服器時間自動產生
+        'user_id': user.uid,
+        'role': 'user',
+        'name': user.displayName ?? 'New User',
+        'email': user.email ?? '',
+        'nationality': detectedNationality,
+        'preferred_language': detectedLanguage,
+        'avatar_url': user.photoURL ?? '',
+        'created_at': FieldValue.serverTimestamp(),
       });
 
       print("新用戶主文件建立成功！");
-
-      /* 💡 關於子集合 (dietary_preferences)：
-       此時不需要寫入任何東西。未來當使用者在 App 的「飲食偏好設定頁面」選了某項食材（例如：討厭香菜）時，
-       你只需要在前端呼叫：
-       _db.collection('users').doc(user.uid).collection('dietary_preferences').add({ ... });
-       這時 dietary_preferences 子集合就會帶著那一筆偏好設定自動在雲端生成！
-      */
     } else {
       print("老用戶回歸，直接登入，不重複建立文件。");
     }
@@ -120,7 +108,9 @@ class AuthService {
 
   // 登出
   Future<void> signOut() async {
-    await _googleSignIn.signOut();
+    if (!kIsWeb) {
+      await _googleSignIn.signOut();
+    }
     await _auth.signOut();
   }
 }

@@ -84,7 +84,7 @@ class StartScreen extends StatelessWidget {
 
                 // ---------------- 文字標題區 ----------------
                 
-                // 💡 修正 1：FOREINER FIND FOOD APP 改用 RichText 渲染出專屬「亮紫色」
+                // 💡 修正 1：FOREIGNER FIND FOOD APP 改用 RichText 渲染出專屬「亮紫色」
                 Positioned(
                   left: 13,
                   top: 500, 
@@ -103,7 +103,7 @@ class StartScreen extends StatelessWidget {
                         ),
                         children: [
                           TextSpan(
-                            text: 'FOREINER FIND FOOD ',
+                            text: 'FOREIGNER FIND FOOD ',
                             style: TextStyle(color: Color(0xFF5F33E1)), // 💡 精準紫色高亮
                           ),
                           TextSpan(
